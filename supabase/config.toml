@@ -1,0 +1,5 @@
+project_id = "pgst"
+
+[functions.bar]
+# Gateway verification stays enabled. The handler also verifies every user via Auth /user.
+verify_jwt = true

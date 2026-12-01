@@ -1,6 +1,8 @@
 import {readFile,mkdir,writeFile,cp,rm} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,dirname} from 'node:path';
+import {readConfig} from './check-config.mjs';
+await readConfig();
 const root=new URL('../',import.meta.url),out=new URL('dist/',root);
 const rootPath=resolve(fileURLToPath(root)),outPath=resolve(fileURLToPath(out));
 if(dirname(outPath)!==rootPath)throw Error('Build output must stay inside the project.');

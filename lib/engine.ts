@@ -66,6 +66,7 @@ export function act(original:State,menu:Menu,action:any,ctx:{actor:string;admin:
       const order=action.orderId?s.queue.find(q=>q.id===action.orderId):null;
       if(action.orderId&&!order)throw Error('Заказ уже обработан');
       const selected=drinkById(menu,order?.drinkId||action.drinkId), q=number(action.quantity??1,0.05,10);
+      if(Math.abs(q*20-Math.round(q*20))>1e-8)throw Error('Количество порций должно быть кратно 0,05');
       if(missing(s,menu,selected.id,q).length)throw Error('Не хватает ингредиентов');
       const deductions=selected.parts.filter(p=>s.stocks[p.id].remaining!==null).map(p=>({id:p.id,amount:p.amount*q}));
       for(const p of deductions)s.stocks[p.id].remaining=Math.max(0,Math.round((s.stocks[p.id].remaining!-p.amount)*100)/100);
@@ -73,7 +74,7 @@ export function act(original:State,menu:Menu,action:any,ctx:{actor:string;admin:
       if(order)s.queue=s.queue.filter(q=>q.id!==order.id);
     }else if(action.type==='undo') {
       const entry=s.history.find(x=>x.id===action.entryId);if(!entry||entry.undone)throw Error('Запись уже отменена');
-      for(const p of entry.deductions)if(s.stocks[p.id].remaining!==null)s.stocks[p.id].remaining!+=p.amount;
+      for(const p of entry.deductions)if(s.stocks[p.id].remaining!==null)s.stocks[p.id].remaining=Math.round((s.stocks[p.id].remaining!+p.amount)*100)/100;
       entry.undone=true;
     }else throw Error('Неизвестное действие');
   }
