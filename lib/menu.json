@@ -2730,6 +2730,224 @@
       "estimatedAbv": 8.6,
       "strength": "Средний",
       "recommendedTurns": 2
+    },
+    {
+      "id": "78",
+      "name": "Blue Testament",
+      "category": "Шоты: печати Pandemonium",
+      "profile": "Виноград и личи с цветочной ботаникой и небольшим апельсиновым акцентом.",
+      "volume": 30,
+      "glass": "Рюмка",
+      "preferredServing": "shot",
+      "allowedServings": [
+        "shot"
+      ],
+      "parts": [
+        {
+          "id": "i1",
+          "amount": 10
+        },
+        {
+          "id": "i14",
+          "amount": 2.5
+        },
+        {
+          "id": "i3",
+          "amount": 2.5
+        },
+        {
+          "id": "i9",
+          "amount": 15
+        }
+      ],
+      "method": "Предварительно охладить компоненты, полностью смешать в небольшом мернике и перелить в рюмку без льда; слои не требуются.",
+      "energy": false,
+      "color": "#668fce",
+      "review": "Личи отличает фруктовый шот от виноградного лонга Blue Covenant; оба сиропа малыми дозами, без увеличения общей сладкой части.",
+      "tastingNote": "Проверить небольшой охлаждённой пробой сладость и выраженность акцентов; дегустация не проводилась.",
+      "pureAlcoholMl": 4,
+      "estimatedAbv": 13.3,
+      "strength": "Средний",
+      "recommendedTurns": 1
+    },
+    {
+      "id": "79",
+      "name": "Jade Whisper",
+      "category": "Шоты: печати Pandemonium",
+      "profile": "Мягкие травы Bianco, дыня и виноград.",
+      "volume": 30,
+      "glass": "Рюмка",
+      "preferredServing": "shot",
+      "allowedServings": [
+        "shot"
+      ],
+      "parts": [
+        {
+          "id": "i7",
+          "amount": 15
+        },
+        {
+          "id": "i24",
+          "amount": 2.5
+        },
+        {
+          "id": "i9",
+          "amount": 12.5
+        }
+      ],
+      "method": "Предварительно охладить компоненты, полностью смешать в небольшом мернике и перелить в рюмку без льда; слои не требуются.",
+      "energy": false,
+      "color": "#83bd8c",
+      "review": "Травяно-дынная позиция без мяты и без крепкой джиновой основы; отдельное направление от Green Hex.",
+      "tastingNote": "Проверить небольшой охлаждённой пробой сладость и выраженность акцентов; дегустация не проводилась.",
+      "pureAlcoholMl": 2.775,
+      "estimatedAbv": 9.3,
+      "strength": "Средний",
+      "recommendedTurns": 1
+    },
+    {
+      "id": "80",
+      "name": "Crimson Sunset",
+      "category": "Шоты: печати Pandemonium",
+      "profile": "Вишня, мандарин и короткий гранатовый след.",
+      "volume": 30,
+      "glass": "Рюмка",
+      "preferredServing": "shot",
+      "allowedServings": [
+        "shot"
+      ],
+      "parts": [
+        {
+          "id": "i18",
+          "amount": 15
+        },
+        {
+          "id": "i15",
+          "amount": 2.5
+        },
+        {
+          "id": "i13",
+          "amount": 12.5
+        }
+      ],
+      "method": "Предварительно охладить компоненты, полностью смешать в небольшом мернике и перелить в рюмку без льда; слои не требуются.",
+      "energy": false,
+      "color": "#d56a73",
+      "review": "Фруктовый ягодно-цитрусовый шот без миндаля и цветочных сиропов.",
+      "tastingNote": "Проверить небольшой охлаждённой пробой сладость и выраженность акцентов; дегустация не проводилась.",
+      "pureAlcoholMl": 2.85,
+      "estimatedAbv": 9.5,
+      "strength": "Средний",
+      "recommendedTurns": 1
+    },
+    {
+      "id": "81",
+      "name": "Almond Veil",
+      "category": "Шоты: печати Pandemonium",
+      "profile": "Смородина с умеренным миндальным акцентом.",
+      "volume": 30,
+      "glass": "Рюмка",
+      "preferredServing": "shot",
+      "allowedServings": [
+        "shot"
+      ],
+      "parts": [
+        {
+          "id": "i12",
+          "amount": 10
+        },
+        {
+          "id": "i10",
+          "amount": 5
+        },
+        {
+          "id": "i22",
+          "amount": 15
+        }
+      ],
+      "method": "Предварительно охладить компоненты, полностью смешать в небольшом мернике и перелить в рюмку без льда; слои не требуются.",
+      "energy": false,
+      "color": "#ab7d9d",
+      "review": "Сок смородины оттеняет амаретто; водки мало, чтобы сохранить среднюю крепость.",
+      "tastingNote": "Проверить небольшой охлаждённой пробой сладость и выраженность акцентов; дегустация не проводилась.",
+      "pureAlcoholMl": 4.2,
+      "estimatedAbv": 14,
+      "strength": "Средний",
+      "recommendedTurns": 1
+    },
+    {
+      "id": "82",
+      "name": "Anise Kiss",
+      "category": "Шоты: печати Pandemonium",
+      "profile": "Вишня и личи с коротким анисовым завершением.",
+      "volume": 30,
+      "glass": "Рюмка",
+      "preferredServing": "shot",
+      "allowedServings": [
+        "shot"
+      ],
+      "parts": [
+        {
+          "id": "i17",
+          "amount": 7.5
+        },
+        {
+          "id": "i3",
+          "amount": 2.5
+        },
+        {
+          "id": "i19",
+          "amount": 20
+        }
+      ],
+      "method": "Предварительно охладить компоненты, полностью смешать в небольшом мернике и перелить в рюмку без льда; слои не требуются.",
+      "energy": false,
+      "color": "#c67a9c",
+      "review": "Анис дозирован слабее, чем в крепких шотах; вишня и личи дают фруктовую основу.",
+      "tastingNote": "Проверить небольшой охлаждённой пробой сладость и выраженность акцентов; дегустация не проводилась.",
+      "pureAlcoholMl": 3,
+      "estimatedAbv": 10,
+      "strength": "Средний",
+      "recommendedTurns": 1
+    },
+    {
+      "id": "83",
+      "name": "Minted Verdict",
+      "category": "Шоты: печати Pandemonium",
+      "profile": "Мандарин, лёгкая мята и личи.",
+      "volume": 30,
+      "glass": "Рюмка",
+      "preferredServing": "shot",
+      "allowedServings": [
+        "shot"
+      ],
+      "parts": [
+        {
+          "id": "i10",
+          "amount": 10
+        },
+        {
+          "id": "i25",
+          "amount": 2.5
+        },
+        {
+          "id": "i3",
+          "amount": 2.5
+        },
+        {
+          "id": "i13",
+          "amount": 15
+        }
+      ],
+      "method": "Предварительно охладить компоненты, полностью смешать в небольшом мернике и перелить в рюмку без льда; слои не требуются.",
+      "energy": false,
+      "color": "#94bd9b",
+      "review": "Мятный сироп используется только вместе с личи, в небольшой дозе. Без дыни — отдельный профиль внутри шотов.",
+      "tastingNote": "Проверить небольшой охлаждённой пробой сладость и выраженность акцентов; дегустация не проводилась.",
+      "pureAlcoholMl": 4,
+      "estimatedAbv": 13.3,
+      "strength": "Средний",
+      "recommendedTurns": 1
     }
   ],
   "retired": [
@@ -3246,7 +3464,7 @@
     "tastingValidated": false,
     "strengthBeforeIce": true
   },
-  "version": "pandemonium-menu-7",
+  "version": "pandemonium-menu-8",
   "bottleAbv": {
     "i1": 40,
     "i7": 18.5,
