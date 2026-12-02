@@ -1,6 +1,6 @@
 -- Replace the all-zero UUID with the ID from Authentication > Users.
 do $$
-declare host_id uuid := '00000000-0000-0000-0000-000000000000';
+declare host_id uuid := '847758b2-69b4-4f41-aa6d-31d5e2c466c5';
 begin
   if host_id='00000000-0000-0000-0000-000000000000'::uuid then
     raise exception 'Replace host_id with the user UUID from Authentication > Users.';

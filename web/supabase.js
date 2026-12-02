@@ -70,8 +70,8 @@
    return result;
   }
   async mutate(action){if(!this.configured)throw Error('Supabase ещё не подключён.');await this.ensureSession(true);return this.request('/functions/v1/'+this.functionName,'POST',action);}
-  async login(email,password){this.authGeneration++;const data=await this.auth('token?grant_type=password',{email:email.trim(),password});this.acceptSession(data);const snapshot=await this.snapshot(-1);if(!snapshot.admin){await this.logout();throw Error('У этого аккаунта нет прав ведущего. Добавь его UUID в bar_private.hosts.');}return snapshot;}
-  async logout(){this.authGeneration++;const token=this.session?.access_token;this.saveSession(null);if(token)try{await this.auth('logout?scope=local',undefined,token);}catch{/* Local sign-out must still complete. */}}
+  async login(email,password){if(this.session?.user?.is_anonymous)try{this.storage?.setItem(this.storageKey+':guest',JSON.stringify(this.session));}catch{}this.authGeneration++;const data=await this.auth('token?grant_type=password',{email:email.trim(),password});this.acceptSession(data);const snapshot=await this.snapshot(-1);if(!snapshot.admin){await this.logout();throw Error('У этого аккаунта нет прав ведущего. Добавь его UUID в bar_private.hosts.');}return snapshot;}
+  async logout(){this.authGeneration++;const token=this.session?.access_token;this.saveSession(null);if(token)try{await this.auth('logout?scope=local',undefined,token);}catch{/* Local sign-out must still complete. */}try{const guest=JSON.parse(this.storage?.getItem(this.storageKey+':guest')||'null');if(guest?.user?.is_anonymous)this.saveSession(guest);}catch{}}
  }
  global.PandemoniumSupabase=BarConnection;
 })(window);

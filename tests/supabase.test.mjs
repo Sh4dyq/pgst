@@ -5,7 +5,7 @@ import {stripTypeScriptTypes} from 'node:module';
 import vm from 'node:vm';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const menu=JSON.parse(read('lib/menu.json'));
-const code='const menu='+JSON.stringify(menu)+';'+read('lib/engine.ts')+'\n'+read('backend/projection.ts')+'\n'+read('backend/bar.ts');
+const code='const menu='+JSON.stringify(menu)+';'+read('lib/engine-v2.ts')+'\n'+read('backend/projection.ts')+'\n'+read('backend/bar.ts');
 const domain=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(code)).toString('base64'));
 const owner='11111111-1111-4111-8111-111111111111',viewer='22222222-2222-4222-8222-222222222222',origin='https://sh4dyq.github.io';
 function backend(){
@@ -38,20 +38,20 @@ test('Edge CORS preflight works and refuses another origin',async()=>{
  const foreign=await b.handler(new Request('https://example.supabase.co/functions/v1/bar',{headers:{Origin:'https://evil.example'}}));assert.equal(foreign.status,403);assert.equal(foreign.headers.get('Access-Control-Allow-Origin'),null);assert.equal(b.calls.length,0);
 });
 test('Edge updates shared state, replaces a vote and returns no voter IDs to viewers',async()=>{
- const b=backend();assert.equal((await b.call({type:'vote',drinkId:'1',round:1},'viewer-token')).status,200);
- const next=await b.call({type:'vote',drinkId:'2',round:1},'viewer-token');assert.equal(next.data.myVote,'2');assert.deepEqual(next.data.tally,{'2':1});assert.equal(next.data.votes,undefined);assert.equal(next.data.processed,undefined);assert.deepEqual(next.data.donations,[]);
- const closed=await b.call({type:'closeRound'});assert.equal(closed.data.admin,true);assert.equal(closed.data.queue[0].drinkId,'2');assert.equal(closed.data.round,2);
+ const b=backend();await b.call({type:'setNickname',nickname:'Зритель'},'viewer-token');assert.equal((await b.call({type:'vote',drinkId:'1',round:1},'viewer-token')).status,200);
+ b.state().body.voteTimes[viewer]=0;const next=await b.call({type:'vote',drinkId:'2',round:1},'viewer-token');assert.equal(next.data.myVote,'2@goblet');assert.deepEqual(next.data.tally,{'2@goblet':1});assert.equal(next.data.votes,undefined);assert.equal(next.data.processed,undefined);assert.deepEqual(next.data.donations,[]);
+ const closed=await b.call({type:'closeRound'});assert.equal(closed.data.admin,true);assert.ok(menu.drinks.some(d=>d.id===closed.data.queue[0].drinkId));assert.equal(closed.data.round,2);
  assert.equal((await b.call({type:'vote',drinkId:'1',round:1},'viewer-token')).status,400);
 });
 test('Edge double submission is idempotent and concurrent consumption cannot duplicate',async()=>{
  const b=backend(),id=crypto.randomUUID(),a={type:'donate',drinkId:'1',amount:300,requestId:id};
  await b.call(a);await b.call(a);assert.equal(b.state().body.donations.length,1);
  const orderId=b.state().body.queue[0].id;
- const results=await Promise.all([b.call({type:'consume',orderId}),b.call({type:'consume',orderId})]);assert.deepEqual(results.map(x=>x.status).sort(),[200,400]);assert.equal(b.state().body.history.length,1);
+ assert.equal((await b.call({type:'startOrder',orderId})).status,200);const results=await Promise.all([b.call({type:'advanceTurn',orderId,expectedTurn:0}),b.call({type:'advanceTurn',orderId,expectedTurn:0})]);assert.deepEqual(results.map(x=>x.status).sort(),[200,400]);assert.equal(b.state().body.history.length,1);
 });
 test('viewer projection keeps summary but strips full history, ledger and identities',()=>{
  let s=domain.initialState(menu);s=domain.act(s,menu,{type:'consume',drinkId:'1',quantity:.5},{actor:owner,admin:true,id:crypto.randomUUID(),now:new Date().toISOString()});
- const p=domain.viewerProjection(s,menu);assert.equal(p.summary.portions,.5);assert.equal(p.summary.volume,90);assert.deepEqual(p.history,[]);assert.deepEqual(p.donations,[]);const encoded=JSON.stringify(p);assert.ok(!encoded.includes(owner));assert.ok(!encoded.includes('processed'));assert.ok(!encoded.includes('deductions'));
+ const p=domain.viewerProjection(s,menu);assert.equal(p.summary.portions,.5);assert.equal(p.summary.byServing.highball,.5);assert.deepEqual(p.history,[]);assert.deepEqual(p.donations,[]);const encoded=JSON.stringify(p);assert.ok(!encoded.includes(owner));assert.ok(!encoded.includes('processed'));assert.ok(!encoded.includes('deductions'));
 });
 test('SQL grants anonymous users only the public snapshot and preserves existing session',()=>{
  const sql=read('supabase/setup.sql');assert.match(sql,/alter table bar_private.state enable row level security/i);assert.match(sql,/revoke all on function public.bar_service_write\(bigint,jsonb,jsonb\) from public,anon,authenticated/i);assert.match(sql,/grant execute on function public.bar_service_write\(bigint,jsonb,jsonb\) to service_role/i);assert.match(sql,/on conflict \(id\) do nothing/i);assert.match(sql,/s\.version=p_known_version/);assert.ok(!sql.includes('-- INITIAL_DATA'));
@@ -83,3 +83,5 @@ test('expired session refreshes once across simultaneous reads',async()=>{
 test('401 retry reuses mutation ID; secret keys are rejected in browser config',async()=>{
  const ids=[];let posts=0;const c=client(async(url,options)=>{if(url.endsWith('grant_type=refresh_token'))return Response.json(session());if(url.endsWith('/functions/v1/bar')){ids.push(JSON.parse(options.body).requestId);return Response.json(posts++?{version:1}:{error:'expired'},{status:posts===1?401:200});}assert.fail(url);});c.saveSession(session());const id=crypto.randomUUID();await c.mutate({type:'vote',drinkId:'1',round:1,requestId:id});assert.deepEqual(ids,[id,id]);assert.equal(client(async()=>{}, {publishableKey:'sb_secret_do_not_publish'}).configured,false);
 });
+
+test('Edge migrates v2 session on read and preserves queued historical recipe',async()=>{const b=backend();const old=b.state().body;delete old.menuVersion;delete old.pacing;old.queue=[{id:'legacy',drinkId:'5',serving:'low',source:'donation',created:'old'}];const r=await b.call(null);assert.equal(r.status,200);assert.equal(r.data.menuVersion,menu.version);assert.equal(r.data.queue[0].recipeSnapshot.volume,140);assert.equal(b.state().version,1);assert.equal((await b.call({type:'startOrder',orderId:'legacy'})).status,200);});

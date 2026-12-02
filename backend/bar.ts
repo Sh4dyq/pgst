@@ -39,9 +39,10 @@ export function createBarHandler(deps:Dependencies) {
         const row=await rpc('bar_service_read',{p_user_id:user.id});
         if(!row?.body)return reply({error:'Сначала выполни setup.sql в Supabase.'},503);
         const admin=!!row.admin&&user.is_anonymous===false;
-        const snapshot=(state:State,version:number)=>({...publicState(state,menu,user.id,admin),...(admin?{}:{history:[],summary:viewerProjection(state,menu).summary}),version,needsSetup:false});
+        const snapshot=(state:State,version:number)=>({...publicState(state,menu,user.id,admin),version,needsSetup:false});
+        if(row.body.schemaVersion!==2||row.body.menuVersion!==menu.version||!row.body.pacing){const upgraded=normalizeState(row.body,menu);const saved=await rpc('bar_service_write',{p_expected:row.version,p_state:upgraded,p_snapshot:viewerProjection(upgraded,menu)});if(saved&& !action)return reply(snapshot(upgraded,row.version+1));continue;}
         if(!action)return reply(snapshot(row.body,row.version));
-        if(action.type!=='vote'&&!admin)return reply({error:'Это действие доступно ведущему.'},403);
+        if(!['vote','cancelVote','spinVote','setNickname'].includes(action.type)&&!admin)return reply({error:'Это действие доступно ведущему.'},403);
         let next:State;
         try {next=act(row.body,menu,action,{actor:user.id,admin,id:action.requestId,now});}catch(error){return reply({error:error instanceof Error?error.message:'Не удалось выполнить действие.'},400);}
         if(next===row.body)return reply(snapshot(next,row.version));

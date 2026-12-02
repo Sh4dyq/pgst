@@ -40,6 +40,10 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     else s.snapshot end) || jsonb_build_object(
       'version',s.version,
       'myVote',s.body->'votes'->>(select auth.uid())::text,
+      'schemaVersion',coalesce((s.body->>'schemaVersion')::integer,1),
+      'myNickname',s.body->'profiles'->((select auth.uid())::text)->>'nickname',
+      'nextVoteAt',coalesce((s.body->'voteTimes'->>((select auth.uid())::text))::bigint,0)+5000,
+      'lastSpin',s.body->'spins'->((select auth.uid())::text),
       'admin',exists(select 1 from bar_private.hosts h where h.user_id=(select auth.uid())
         and coalesce((select auth.jwt())->>'is_anonymous','true')='false'),
       'needsSetup',false)

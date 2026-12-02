@@ -3,7 +3,7 @@ import {stripTypeScriptTypes} from 'node:module';
 import {pathToFileURL} from 'node:url';
 const root=new URL('../',import.meta.url),read=p=>readFile(new URL(p,root),'utf8');
 export async function prepareSupabase() {
- const menu=JSON.parse(await read('lib/menu.json')),engine=await read('lib/engine.ts'),projection=await read('backend/projection.ts'),handler=await read('backend/bar.ts');
+ const menu=JSON.parse(await read('lib/menu.json')),engine=await read('lib/engine-v2.ts'),projection=await read('backend/projection.ts'),handler=await read('backend/bar.ts');
  const pure=`const menu=${JSON.stringify(menu)};\n${engine}\n${projection}`;
  const domain=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(pure)).toString('base64'));
  const state=domain.initialState(menu),snapshot=domain.viewerProjection(state,menu);
@@ -15,6 +15,9 @@ export async function prepareSupabase() {
  await writeFile(new URL('supabase/setup.sql',root),sql);
  await writeFile(new URL('supabase/reset-session.sql',root),'-- Run manually only after exporting any session you want to keep. Hosts are preserved.\nbegin;\n'+`update bar_private.state set body=${literal(state)},snapshot=${literal(snapshot)},version=version+1 where id=1;\ncommit;\n`);
  await writeFile(new URL('supabase/functions/bar/index.ts',root),entry);
+ await writeFile(new URL('web/domain.js',root),'(()=>{\n'+stripTypeScriptTypes(engine).replace(/export (?=function|const)/g,'')+'\nwindow.BarDomain={SERVINGS,STRENGTHS,VOTE_DELAY,initialState,normalizeState,defaultServing,allowedServings,variantKey,parseVariant,missing,cocktailStrength,strengthGroup,effectiveRule,price,sessionSummary,recipeForServing,pureAlcohol,plannedTurns,rarity,availableVariants,roulettePool,recommendations,roundRandomChance};\n})();\n');
+ await writeFile(new URL('supabase/upgrade-v2.sql',root),(await read('backend/schema.sql')).replace('-- INITIAL_DATA','')); 
+ await writeFile(new URL('supabase/upgrade-v3.sql',root),(await read('backend/schema.sql')).replace('-- INITIAL_DATA',''));
  console.log('Prepared Supabase setup.sql and single-file Edge Function bar.');
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await prepareSupabase();

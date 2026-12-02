@@ -17,7 +17,15 @@ if(![401,403,404].includes(service.status))throw Error('Service RPC is not prote
 console.log('PASS privileged RPC inaccessible with the public key.');
 const fn=root+'/functions/v1/'+(c.functionName||'bar');
 const preflight=await fetch(fn,{method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,apikey,content-type'},signal:AbortSignal.timeout(15000)});
-if(preflight.status!==204||preflight.headers.get('Access-Control-Allow-Origin')!==origin)throw Error('CORS/preflight failed. Check ALLOWED_ORIGINS and function gateway settings.');
+if(preflight.status!==204||preflight.headers.get('Access-Control-Allow-Origin')!==origin){
+ console.error('Function:',fn);
+ console.error('OPTIONS status:',preflight.status);
+ console.error('Requested origin:',origin);
+ console.error('Allowed origin:',preflight.headers.get('Access-Control-Allow-Origin')||'(missing)');
+ console.error('Response:',(await preflight.text()).slice(0,1200)||'(empty)');
+ const hint=preflight.status===401?'Gateway rejected the preflight before function code ran.':preflight.status===403?'Check ALLOWED_ORIGINS: it must contain the origin above without /pgst/.':preflight.status===404?'Function bar is not deployed at this project URL.':preflight.status===503?'Check function startup logs and environment configuration.':'Unexpected function response.';
+ throw Error('CORS/preflight failed. '+hint);
+}
 const denied=await fetch(fn,{headers:{...headers,Origin:origin},signal:AbortSignal.timeout(15000)});
 if(denied.status!==401)throw Error('Unauthenticated function request must return 401, got '+denied.status);
 console.log('PASS CORS and function authentication. No data was changed.');
