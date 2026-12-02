@@ -9,19 +9,20 @@ const code='const menu='+JSON.stringify(menu)+';'+read('lib/engine-v2.ts')+'\n'+
 const domain=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(code)).toString('base64'));
 const owner='11111111-1111-4111-8111-111111111111',viewer='22222222-2222-4222-8222-222222222222',origin='https://sh4dyq.github.io';
 function backend(){
- let body=domain.initialState(menu),version=0;const calls=[];
+ let body=domain.initialState(menu),version=0;const calls=[];let ipCalls=0;
  const fetch=async(url,options)=>{
   calls.push({url,options});
   if(url.endsWith('/auth/v1/user')){const token=options.headers.Authorization;if(token==='Bearer owner-token')return Response.json({id:owner,is_anonymous:false});if(token==='Bearer viewer-token')return Response.json({id:viewer,is_anonymous:true});return Response.json({error:'invalid'},{status:401});}
   assert.equal(options.headers.apikey,'sb_secret_server_only');
+  if(url.endsWith('/rpc/bar_ip_request')){ipCalls++;return Response.json({allowed:ipCalls<=(body.security.requestsPerMinute||Infinity),retryAfter:30});}
   if(url.endsWith('/rpc/bar_service_read')){const args=JSON.parse(options.body);return Response.json({body,version,admin:args.p_user_id===owner});}
   if(url.endsWith('/rpc/bar_service_write')){const args=JSON.parse(options.body);if(args.p_expected!==version)return Response.json(false);body=structuredClone(args.p_state);version++;return Response.json(true);}
   assert.fail('Unexpected service call');
  };
  const handler=domain.createBarHandler({url:'https://example.supabase.co',publicKey:'sb_publishable_public',secretKey:'sb_secret_server_only',origins:[origin],fetch,sleep:async()=>{}});
  const call=async(action,token='owner-token',overrides={})=>{
-  const headers={Origin:origin,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',...overrides.headers};
-  const request=new Request('https://example.supabase.co/functions/v1/bar',{method:action?'POST':'GET',headers,...(action?{body:JSON.stringify({requestId:crypto.randomUUID(),...action})}:{}),...overrides});
+  const headers={Origin:origin,'cf-connecting-ip':'203.0.113.1',...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json',...overrides.headers};
+  const request=new Request('https://example.supabase.co/functions/v1/bar',{method:action?'POST':'GET',headers,...(action?{body:JSON.stringify({requestId:crypto.randomUUID(),...action})}:{}),...overrides,headers});
   const response=await handler(request);return {status:response.status,data:await response.json(),headers:response.headers};
  };
  return {call,handler,calls,state:()=>({body,version})};
@@ -85,3 +86,11 @@ test('401 retry reuses mutation ID; secret keys are rejected in browser config',
 });
 
 test('Edge migrates v2 session on read and preserves queued historical recipe',async()=>{const b=backend();const old=b.state().body;delete old.menuVersion;delete old.pacing;old.queue=[{id:'legacy',drinkId:'5',serving:'low',source:'donation',created:'old'}];const r=await b.call(null);assert.equal(r.status,200);assert.equal(r.data.menuVersion,menu.version);assert.equal(r.data.queue[0].recipeSnapshot.volume,140);assert.equal(b.state().version,1);assert.equal((await b.call({type:'startOrder',orderId:'legacy'})).status,200);});
+
+test('IP request limit returns 429, Retry-After and exempts host',async()=>{const b=backend();b.state().body.security.requestsPerMinute=1;assert.equal((await b.call(null,'viewer-token')).status,200);const r=await b.call({type:'setNickname',nickname:'Зритель'},'viewer-token');assert.equal(r.status,429);assert.equal(r.headers.get('Retry-After'),'30');assert.equal((await b.call(null)).status,200);assert.equal(b.state().body.profiles[viewer],undefined);});
+test('IP missing or malformed fails closed; public payload cannot supply IP; disabled limits permit guests',async()=>{const b=backend();const bad=await b.call({type:'setNickname',nickname:'Гость',ip:'203.0.113.1'},'viewer-token',{headers:{'cf-connecting-ip':''}});assert.equal(bad.status,503);assert.equal((await b.call(null,'viewer-token',{headers:{'cf-connecting-ip':'999.1.1.1'}})).status,503);b.state().body.security={requestsPerMinute:0,participantsPerIp:0};assert.equal((await b.call({type:'setNickname',nickname:'Гость'},'viewer-token',{headers:{'cf-connecting-ip':''}})).status,200);});
+test('IP parsing canonicalizes IPv6 and mapped IPv4, rejects chains',()=>{const req=ip=>new Request('https://example.test',{headers:{'cf-connecting-ip':ip}});assert.equal(domain.clientIp(req('2001:0db8:0:0::1')),'2001:db8::1');assert.equal(domain.clientIp(req('::ffff:192.0.2.1')),'192.0.2.1');assert.equal(domain.clientIp(req('192.0.2.1, 198.51.100.2')),null);});
+
+test('SQL function bodies preserve paired dollar delimiters in source and generated upgrades',()=>{for(const file of ['backend/schema.sql','supabase/setup.sql','supabase/upgrade-v2.sql','supabase/upgrade-v3.sql']){const sql=read(file);assert.equal(sql.split('as '+String.fromCharCode(36,36)+'\n').length-1,3,file);assert.equal(sql.split('\n'+String.fromCharCode(36,36)+';').length-1,3,file);}});
+
+test('IP SQL retains full regex and transaction boundaries',()=>{for(const file of ['backend/schema.sql','supabase/setup.sql','supabase/upgrade-v3.sql','supabase/upgrade-v4.sql']){const sql=read(file),d=String.fromCharCode(36);assert.ok(sql.includes("'^[a-f0-9]{64}"+d+"'"),file);assert.equal(sql.split(d+'ip_limit'+d).length-1,2,file);assert.equal(sql.split('\ncommit;').length-1,1,file);assert.ok(sql.indexOf('\ncommit;')>sql.indexOf('grant execute on function public.bar_ip_request'));}});

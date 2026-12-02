@@ -41,6 +41,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
       'version',s.version,
       'myVote',s.body->'votes'->>(select auth.uid())::text,
       'schemaVersion',coalesce((s.body->>'schemaVersion')::integer,1),
+      'canRename',coalesce((s.body->'renameAllowed'->>((select auth.uid())::text))::boolean,false),
       'myNickname',s.body->'profiles'->((select auth.uid())::text)->>'nickname',
       'nextVoteAt',coalesce((s.body->'voteTimes'->>((select auth.uid())::text))::bigint,0)+5000,
       'lastSpin',s.body->'spins'->((select auth.uid())::text),
@@ -51,5 +52,41 @@ returns jsonb language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.bar_snapshot(bigint) from public;
 grant execute on function public.bar_snapshot(bigint) to anon,authenticated;
+-- IP request counters are private, short lived, and keyed by server HMAC.
+create table if not exists bar_private.ip_requests (
+ ip_key text not null, bucket bigint not null, requests integer not null,
+ primary key(ip_key,bucket)
+);
+alter table bar_private.ip_requests enable row level security;
+revoke all on bar_private.ip_requests from public,anon,authenticated;
+create or replace function public.bar_ip_request(p_ip_key text)
+returns jsonb language plpgsql security definer set search_path = '' as $ip_limit$
+declare
+ current_bucket bigint := floor(extract(epoch from clock_timestamp())/60);
+ max_requests integer;
+ used integer;
+begin
+ if p_ip_key is null or p_ip_key !~ '^[a-f0-9]{64}$' then
+  raise exception 'Invalid IP key';
+ end if;
+ select coalesce((body->'security'->>'requestsPerMinute')::integer,60)
+ into max_requests from bar_private.state where id=1;
+ if max_requests=0 then
+  return jsonb_build_object('allowed',true,'retryAfter',0);
+ end if;
+ delete from bar_private.ip_requests where bucket<current_bucket-1;
+ insert into bar_private.ip_requests as r(ip_key,bucket,requests)
+ values(p_ip_key,current_bucket,1)
+ on conflict(ip_key,bucket) do update
+ set requests=least(r.requests+1,max_requests+1)
+ returning requests into used;
+ return jsonb_build_object(
+  'allowed',used<=max_requests,
+  'retryAfter',60-mod(floor(extract(epoch from clock_timestamp()))::bigint,60)
+ );
+end;
+$ip_limit$;
+revoke all on function public.bar_ip_request(text) from public,anon,authenticated;
+grant execute on function public.bar_ip_request(text) to service_role;
 -- INITIAL_DATA
 commit;

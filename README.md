@@ -1,3 +1,5 @@
+IP-лимиты и смена ника: [SECURITY_UPDATE.md](SECURITY_UPDATE.md).
+
 Актуальное обновление: [новая карта и игровые ходы](UPDATE_V3.md). Полная рецептура и оценка: [MENU_REVISION.md](MENU_REVISION.md).
 
 # Обновление v2

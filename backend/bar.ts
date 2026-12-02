@@ -1,3 +1,6 @@
+// The hosted gateway must supply/overwrite cf-connecting-ip. Never trust a browser-supplied IP field.
+export function clientIp(request:Request){const raw=(request.headers.get('cf-connecting-ip')||'').trim();if(/^\d{1,3}(\.\d{1,3}){3}$/.test(raw)){const octets=raw.split('.').map(Number);return octets.every(n=>n<=255)?octets.join('.'):null;}if(raw.includes(':')&&/^[a-f0-9: .]+$/i.test(raw)){try{const ip=new URL('http://['+raw+']/').hostname.slice(1,-1);const mapped=/^::ffff:([a-f0-9]+):([a-f0-9]+)$/i.exec(ip);if(mapped){const a=parseInt(mapped[1],16),b=parseInt(mapped[2],16);return [a>>8,a&255,b>>8,b&255].join('.');}return ip;}catch{}}return null;}
+async function privateIpKey(ip:string,secret:string){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);const bytes=new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(ip)));return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');}
 type Dependencies={url:string;publicKey:string;secretKey:string;origins:string[];fetch:typeof fetch;sleep?:(ms:number)=>Promise<void>};
 export function createBarHandler(deps:Dependencies) {
   const origins=new Set(deps.origins.map(value=>value.replace(/\/$/,'')));
@@ -34,17 +37,19 @@ export function createBarHandler(deps:Dependencies) {
         try {action=JSON.parse(raw);}catch{return reply({error:'Не удалось прочитать запрос.'},400);}
         if(!action||! /^[a-f0-9-]{36}$/i.test(action.requestId||''))return reply({error:'Обнови страницу.'},400);
       }
-      const now=new Date().toISOString();
+      const now=new Date().toISOString();let ipKey:string|undefined,rateChecked=false;
       for(let attempt=0;attempt<12;attempt++) {
         const row=await rpc('bar_service_read',{p_user_id:user.id});
         if(!row?.body)return reply({error:'Сначала выполни setup.sql в Supabase.'},503);
         const admin=!!row.admin&&user.is_anonymous===false;
-        const snapshot=(state:State,version:number)=>({...publicState(state,menu,user.id,admin),version,needsSetup:false});
-        if(row.body.schemaVersion!==2||row.body.menuVersion!==menu.version||!row.body.pacing){const upgraded=normalizeState(row.body,menu);const saved=await rpc('bar_service_write',{p_expected:row.version,p_state:upgraded,p_snapshot:viewerProjection(upgraded,menu)});if(saved&& !action)return reply(snapshot(upgraded,row.version+1));continue;}
+        const snapshot=(state:State,version:number)=>({...publicState(state,menu,user.id,admin),version,needsSetup:false,...(admin?{ipStatus:{available:!!clientIp(request),header:'cf-connecting-ip'}}:{})});
+        if(row.body.schemaVersion!==2||row.body.menuVersion!==menu.version||!row.body.pacing||!row.body.security){const upgraded=normalizeState(row.body,menu);const saved=await rpc('bar_service_write',{p_expected:row.version,p_state:upgraded,p_snapshot:viewerProjection(upgraded,menu)});if(saved&& !action)return reply(snapshot(upgraded,row.version+1));continue;}
+        if(action&&!['vote','cancelVote','spinVote','setNickname'].includes(action.type)&&!admin)return reply({error:'Это действие доступно ведущему.'},403);
+        if(!admin&&!rateChecked){const settings=row.body.security;if(settings.requestsPerMinute>0||settings.participantsPerIp>0){const ip=clientIp(request);if(!ip)return reply({error:'Не удалось определить IP через шлюз. Сообщи ведущему.'},503);ipKey=await privateIpKey(ip,deps.secretKey);if(settings.requestsPerMinute>0){const limit=await rpc('bar_ip_request',{p_ip_key:ipKey});if(!limit.allowed){cors['Retry-After']=String(limit.retryAfter);return reply({error:'Слишком много запросов с этого IP. Повтори через '+limit.retryAfter+' с.'},429);}}}rateChecked=true;}
         if(!action)return reply(snapshot(row.body,row.version));
-        if(!['vote','cancelVote','spinVote','setNickname'].includes(action.type)&&!admin)return reply({error:'Это действие доступно ведущему.'},403);
+        
         let next:State;
-        try {next=act(row.body,menu,action,{actor:user.id,admin,id:action.requestId,now});}catch(error){return reply({error:error instanceof Error?error.message:'Не удалось выполнить действие.'},400);}
+        try {next=act(row.body,menu,action,{actor:user.id,admin,id:action.requestId,now,ipKey});}catch(error){return reply({error:error instanceof Error?error.message:'Не удалось выполнить действие.'},400);}
         if(next===row.body)return reply(snapshot(next,row.version));
         const saved=await rpc('bar_service_write',{p_expected:row.version,p_state:next,p_snapshot:viewerProjection(next,menu)});
         if(saved)return reply(snapshot(next,row.version+1));

@@ -9,7 +9,7 @@ export async function prepareSupabase() {
  const state=domain.initialState(menu),snapshot=domain.viewerProjection(state,menu);
  const literal=value=>"'"+JSON.stringify(value).replace(/'/g,"''")+"'::jsonb";
  const seed=`insert into bar_private.state(id,body,snapshot) values (1,${literal(state)},${literal(snapshot)}) on conflict (id) do nothing;`;
- const sql=(await read('backend/schema.sql')).replace('-- INITIAL_DATA',seed);
+ const sql=(await read('backend/schema.sql')).replace('-- INITIAL_DATA',()=>seed);
  const entry=`// GENERATED: npm run prepare:supabase. Paste this entire file into Edge Function bar.\n${pure}\n${handler}\nconst pickKey=(name:string,legacy:string)=>{try{return JSON.parse(Deno.env.get(name)||'{}').default||Deno.env.get(legacy)||'';}catch{return Deno.env.get(legacy)||'';}};\nDeno.serve(createBarHandler({url:(Deno.env.get('SUPABASE_URL')||'').replace(/\\/$/,''),publicKey:pickKey('SUPABASE_PUBLISHABLE_KEYS','SUPABASE_ANON_KEY'),secretKey:pickKey('SUPABASE_SECRET_KEYS','SUPABASE_SERVICE_ROLE_KEY'),origins:(Deno.env.get('ALLOWED_ORIGINS')||'').split(',').map(s=>s.trim()).filter(Boolean),fetch}));\n`;
  await mkdir(new URL('supabase/functions/bar/',root),{recursive:true});
  await writeFile(new URL('supabase/setup.sql',root),sql);
@@ -18,6 +18,7 @@ export async function prepareSupabase() {
  await writeFile(new URL('web/domain.js',root),'(()=>{\n'+stripTypeScriptTypes(engine).replace(/export (?=function|const)/g,'')+'\nwindow.BarDomain={SERVINGS,STRENGTHS,VOTE_DELAY,initialState,normalizeState,defaultServing,allowedServings,variantKey,parseVariant,missing,cocktailStrength,strengthGroup,effectiveRule,price,sessionSummary,recipeForServing,pureAlcohol,plannedTurns,rarity,availableVariants,roulettePool,recommendations,roundRandomChance};\n})();\n');
  await writeFile(new URL('supabase/upgrade-v2.sql',root),(await read('backend/schema.sql')).replace('-- INITIAL_DATA','')); 
  await writeFile(new URL('supabase/upgrade-v3.sql',root),(await read('backend/schema.sql')).replace('-- INITIAL_DATA',''));
+ await writeFile(new URL('supabase/upgrade-v4.sql',root),(await read('backend/schema.sql')).replace('-- INITIAL_DATA',''));
  console.log('Prepared Supabase setup.sql and single-file Edge Function bar.');
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)await prepareSupabase();

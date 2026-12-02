@@ -35,7 +35,7 @@ async function load(force=false){
   if(generation!==networkGeneration)return;
   if(s&&d.version<s.version)return;
   pendingRender=pendingRender||!s||s.version!==d.version||s.admin!==d.admin||s.myVote!==d.myVote||!online;
-  s=d.unchanged?{...s,myVote:d.myVote,myNickname:d.myNickname,nextVoteAt:d.nextVoteAt,lastSpin:d.lastSpin,admin:d.admin}:d;online=true;loadError='';
+  s=d.unchanged?{...s,myVote:d.myVote,myNickname:d.myNickname,canRename:d.canRename,nextVoteAt:d.nextVoteAt,lastSpin:d.lastSpin,admin:d.admin}:d;online=true;loadError='';
   const editing=document.activeElement?.matches('input,select')||settingsDirty||dirtyStocks.size;
   if(force||pendingRender&&!editing&&!modalMode){render();pendingRender=false;}
   else if(modalMode==='donate'&&$('#live-price'))$('#live-price').textContent=rub(s.prices[modalDrink.id]);
