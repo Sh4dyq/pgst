@@ -42,12 +42,26 @@ export function createBarHandler(deps:Dependencies) {
         const row=await rpc('bar_service_read',{p_user_id:user.id});
         if(!row?.body)return reply({error:'Сначала выполни setup.sql в Supabase.'},503);
         const admin=!!row.admin&&user.is_anonymous===false;
-        const snapshot=(state:State,version:number)=>({...publicState(state,menu,user.id,admin),version,needsSetup:false,...(admin?{ipStatus:{available:!!clientIp(request),header:'cf-connecting-ip'}}:{})});
-        if(row.body.schemaVersion!==2||row.body.menuVersion!==menu.version||!row.body.pacing||!row.body.security){const upgraded=normalizeState(row.body,menu);const saved=await rpc('bar_service_write',{p_expected:row.version,p_state:upgraded,p_snapshot:viewerProjection(upgraded,menu)});if(saved&& !action)return reply(snapshot(upgraded,row.version+1));continue;}
-        if(action&&!['vote','cancelVote','spinVote','setNickname'].includes(action.type)&&!admin)return reply({error:'Это действие доступно ведущему.'},403);
-        if(!admin&&!rateChecked){const settings=row.body.security;if(settings.requestsPerMinute>0||settings.participantsPerIp>0){const ip=clientIp(request);if(!ip)return reply({error:'Не удалось определить IP через шлюз. Сообщи ведущему.'},503);ipKey=await privateIpKey(ip,deps.secretKey);if(settings.requestsPerMinute>0){const limit=await rpc('bar_ip_request',{p_ip_key:ipKey});if(!limit.allowed){cors['Retry-After']=String(limit.retryAfter);return reply({error:'Слишком много запросов с этого IP. Повтори через '+limit.retryAfter+' с.'},429);}}}rateChecked=true;}
+        const snapshot=(state:State,version:number)=>({...publicState(state,menu,user.id,admin),version,serverNow:Date.now(),needsSetup:false,donatexReceipts:admin?row.donatexReceipts||[]:undefined,...(admin?{ipStatus:{available:!!clientIp(request),header:'cf-connecting-ip'}}:{})});
+        if(action&&!['vote','cancelVote','spinVote','setNickname','createIntent'].includes(action.type)&&!admin)return reply({error:'Это действие доступно ведущему.'},403);
+        if(!admin&&!rateChecked){const settings=row.body.security??initialState(menu).security;if(settings.requestsPerMinute>0||settings.participantsPerIp>0){const ip=clientIp(request);if(!ip)return reply({error:'Не удалось определить IP через шлюз. Сообщи ведущему.'},503);ipKey=await privateIpKey(ip,deps.secretKey);if(settings.requestsPerMinute>0){const limit=await rpc('bar_ip_request',{p_ip_key:ipKey});if(!limit.allowed){cors['Retry-After']=String(limit.retryAfter);return reply({error:'Слишком много запросов с этого IP. Повтори через '+limit.retryAfter+' с.'},429);}}}rateChecked=true;}
+        if(row.body.schemaVersion!==2||row.body.menuVersion!==menu.version||!row.body.pacing||!row.body.security||row.body.logicVersion!==BAR_LOGIC_VERSION||!row.body.promotionState||promotionNeedsStart(row.body,menu)){const upgraded=ensurePromotion(normalizeState(row.body,menu),menu);const saved=await rpc('bar_service_write',{p_expected:row.version,p_state:upgraded,p_snapshot:viewerProjection(upgraded,menu)});if(saved&& !action)return reply(snapshot(upgraded,row.version+1));continue;}
         if(!action)return reply(snapshot(row.body,row.version));
         
+        if(action.type==='resolveDonation'){
+          const payment=await rpc('bar_donatex_read',{p_id:String(action.donationId||'')});const receipt=payment.receipt;
+          if(!receipt||receipt.status!=='review')return reply({error:'Платёж уже обработан или не найден'},400);
+          if(action.resolution==='ignore'){
+            const saved=await rpc('bar_donatex_commit',{p_expected:row.version,p_state:row.body,p_snapshot:viewerProjection(row.body,menu),p_receipt:{...receipt,status:'ignored',reason:'Отклонено ведущим'},p_resolve:true});if(saved==='conflict')continue;return reply(await snapshot(row.body,row.version+1));
+          }
+          if(action.resolution!=='approve')return reply({error:'Неизвестное решение'},400);
+          if(!['drink','roulette'].includes(action.kind))return reply({error:'Выбери тип заказа'},400);
+          try{const purchase=action.kind==='roulette'?{type:'spinDonate',amount:receipt.amount,donor:receipt.donor}:{type:'donate',...parseVariant(menu,String(action.key)),amount:receipt.amount,donor:receipt.donor};
+            const next=act(row.body,menu,purchase,{actor:user.id,admin:true,id:'donatex:'+receipt.id,now,paidQuote:receipt.amount});
+            const intent=next.intents.find(i=>i.id===receipt.intentId);if(intent)intent.used=true;
+            const saved=await rpc('bar_donatex_commit',{p_expected:row.version,p_state:next,p_snapshot:viewerProjection(next,menu),p_receipt:{...receipt,status:'processed',kind:action.kind,orderId:'donatex:'+receipt.id,reason:'Подтверждено ведущим вручную'},p_resolve:true});if(saved==='conflict'||saved==='duplicate')continue;return reply(await snapshot(next,row.version+1));
+          }catch(error){return reply({error:error instanceof Error?error.message:'Не удалось подтвердить'},400);}
+        }
         let next:State;
         try {next=act(row.body,menu,action,{actor:user.id,admin,id:action.requestId,now,ipKey});}catch(error){return reply({error:error instanceof Error?error.message:'Не удалось выполнить действие.'},400);}
         if(next===row.body)return reply(snapshot(next,row.version));

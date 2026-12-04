@@ -1,0 +1,4 @@
+Hellfire artwork: Kevin_Anim, “2D Hand-Drawn Fire VFX”.
+Source and license: https://kevin-anim.itch.io/fire-animation
+Adapted for PGST: cropped PNG sequence to a shared pivot and repacked as a reduced-resolution atlas for the browser. Original frames are not included as a standalone download.
+Crimson and magenta variants: thirteen unique drawings sequenced with in-between frames and recolored for the two PGST effects.

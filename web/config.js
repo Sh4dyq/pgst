@@ -5,4 +5,5 @@ window.PANDEMONIUM_CONFIG = {
   publishableKey: 'sb_publishable_QtLzyKUkJdp2m9Ayg_mDmA_TGm9g1N3',
   functionName: 'bar',
   pollIntervalMs: 6000,
+  donatexUrl: 'https://donatex.gg/donate/sh4dy', // Public donation page; never the OBS widget URL.
 };

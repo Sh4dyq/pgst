@@ -12,6 +12,13 @@ create table if not exists bar_private.state (
 create table if not exists bar_private.hosts (
   user_id uuid primary key references auth.users(id) on delete cascade
 );
+create table if not exists bar_private.donatex_receipts (
+ id uuid primary key,
+ receipt jsonb not null,
+ created_at timestamptz not null default now()
+);
+alter table bar_private.donatex_receipts enable row level security;
+revoke all on bar_private.donatex_receipts from public,anon,authenticated;
 alter table bar_private.state enable row level security;
 alter table bar_private.hosts enable row level security;
 revoke all on all tables in schema bar_private from public, anon, authenticated;
@@ -19,7 +26,8 @@ revoke all on all tables in schema bar_private from public, anon, authenticated;
 create or replace function public.bar_service_read(p_user_id uuid)
 returns jsonb language sql security definer set search_path = '' as $$
   select jsonb_build_object('body',s.body,'version',s.version,
-    'admin',exists(select 1 from bar_private.hosts h where h.user_id=p_user_id))
+    'admin',exists(select 1 from bar_private.hosts h where h.user_id=p_user_id),
+    'donatexReceipts',case when exists(select 1 from bar_private.hosts h where h.user_id=p_user_id) then coalesce((select jsonb_agg(r.receipt order by r.created_at desc) from (select receipt,created_at from bar_private.donatex_receipts order by created_at desc limit 50) r),'[]'::jsonb) else '[]'::jsonb end)
   from bar_private.state s where s.id=1;
 $$;
 create or replace function public.bar_service_write(p_expected bigint,p_state jsonb,p_snapshot jsonb)
@@ -39,6 +47,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   select (case when s.version=p_known_version then jsonb_build_object('unchanged',true)
     else s.snapshot end) || jsonb_build_object(
       'version',s.version,
+      'serverNow',floor(extract(epoch from now())*1000),
+      'myIntents',coalesce((select jsonb_agg(i-'actor') from jsonb_array_elements(coalesce(s.body->'intents','[]'::jsonb)) i where i->>'actor'=(select auth.uid())::text and coalesce((i->>'used')::boolean,false)=false and (i->>'expiresAt')::numeric>extract(epoch from now())*1000),'[]'::jsonb),
       'myVote',s.body->'votes'->>(select auth.uid())::text,
       'schemaVersion',coalesce((s.body->>'schemaVersion')::integer,1),
       'canRename',coalesce((s.body->'renameAllowed'->>((select auth.uid())::text))::boolean,false),
@@ -88,5 +98,32 @@ end;
 $ip_limit$;
 revoke all on function public.bar_ip_request(text) from public,anon,authenticated;
 grant execute on function public.bar_ip_request(text) to service_role;
+-- Service-only durable payment ingestion. Preserved by resetSession.
+create or replace function public.bar_donatex_read(p_id text)
+returns jsonb language sql security definer set search_path = '' as $payment_read$
+ select jsonb_build_object('body',s.body,'version',s.version,'receipt',
+ (select receipt from bar_private.donatex_receipts where id=p_id::uuid))
+ from bar_private.state s where id=1;
+$payment_read$;
+create or replace function public.bar_donatex_commit(p_expected bigint,p_state jsonb,p_snapshot jsonb,p_receipt jsonb,p_resolve boolean default false)
+returns text language plpgsql security definer set search_path = '' as $payment_commit$
+declare actual_version bigint; existing jsonb; receipt_id uuid := (p_receipt->>'id')::uuid;
+begin
+ select version into actual_version from bar_private.state where id=1 for update;
+ if actual_version is null then raise exception 'Missing bar state'; end if;
+ select receipt into existing from bar_private.donatex_receipts where id=receipt_id;
+ if existing is not null and (not p_resolve or existing->>'status'<>'review') then return 'duplicate'; end if;
+ if p_expected is null or p_expected<>actual_version then return 'conflict'; end if;
+ if p_resolve and existing is null then raise exception 'Unknown review'; end if;
+ insert into bar_private.donatex_receipts(id,receipt) values(receipt_id,p_receipt)
+ on conflict(id) do update set receipt=excluded.receipt;
+ update bar_private.state set body=p_state,snapshot=p_snapshot,version=version+1 where id=1;
+ return 'applied';
+end;
+$payment_commit$;
+revoke all on function public.bar_donatex_read(text) from public,anon,authenticated;
+revoke all on function public.bar_donatex_commit(bigint,jsonb,jsonb,jsonb,boolean) from public,anon,authenticated;
+grant execute on function public.bar_donatex_read(text) to service_role;
+grant execute on function public.bar_donatex_commit(bigint,jsonb,jsonb,jsonb,boolean) to service_role;
 -- INITIAL_DATA
 commit;

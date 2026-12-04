@@ -3,3 +3,7 @@ project_id = "pgst"
 [functions.bar]
 # Gateway verification stays enabled. The handler also verifies every user via Auth /user.
 verify_jwt = true
+
+[functions.donatex]
+# External provider: handler verifies HMAC over the raw body instead of a user JWT.
+verify_jwt = false

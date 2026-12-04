@@ -1,0 +1,15 @@
+/* Card extrema replace the ordinary strength line. Discounts stay on the glass. */
+.pgst-whole .pg-catalog .pg-entry .pg-entry-strength>.pg-extreme{
+  display:inline-flex;box-sizing:border-box;width:max-content;max-width:100%;min-width:126px;min-height:29px;
+  padding:5px 12px 6px;font-size:12px;line-height:1.12;white-space:normal;overflow-wrap:normal;
+  font-family:"PGST Golos","Segoe UI",sans-serif;font-weight:750;transform:none;
+}
+.pgst-whole .pg-catalog .pg-entry-strength>.pg-extreme[data-extreme="light"]{
+  color:#321c27;padding-left:19px;background-image:url("./pgst-strength-weak-sticker.webp");
+}
+.pgst-whole .pg-catalog .pg-entry-strength>.pg-extreme[data-extreme="strong"]{
+  color:#ffefe3;background-image:url("./pgst-strength-strong-sticker.webp");
+}
+@media (max-width:360px){
+  .pgst-whole .pg-catalog .pg-entry .pg-entry-strength>.pg-extreme{min-width:min(126px,100%)}
+}

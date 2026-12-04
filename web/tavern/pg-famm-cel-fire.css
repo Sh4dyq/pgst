@@ -1,0 +1,42 @@
+/* Original hand-drawn cels, rooted along the button rim at fixed pivots. */
+@media (min-width:1024px) and (hover:hover) and (pointer:fine){
+ .pgst-whole .pg-docket .cx-random > .pg-famm-vfx,
+ .pgst-whole .pg-docket .cx-random > .pg-famm-vfx *{pointer-events:none!important}
+ .pgst-whole .pg-docket .cx-random:not([data-action="v2-random"]) > .pg-famm-vfx{opacity:0!important}
+ .pgst-whole .pg-docket .cx-random[data-action="v2-random"]>.pg-famm-vfx>.flame:not(:first-child){display:none}
+ .pgst-whole .pg-docket .cx-random[data-action="v2-random"]>.pg-famm-vfx>.flame:first-child{
+  position:absolute;inset:auto -4px calc(100% - 5px);width:auto;height:51px;margin:0;
+  transform:none;mask-image:none;opacity:1;
+  background:url('./famm-rooted-cels.png') 0 0 / 5200% 100% no-repeat;
+  filter:drop-shadow(0 0 3px #a42c4f52);
+  animation:pg-famm-band 1.56s steps(52,end) infinite paused;
+ }
+ .pgst-whole .pg-docket .cx-random[data-action="v2-random"]:is(:hover,:focus-visible):not(:disabled)>.pg-famm-vfx>.flame:first-child{
+  animation-play-state:running;
+ }
+ .pgst-whole .pg-docket .cx-random[data-action="v2-random"]>.pg-famm-vfx>.ember.heart{
+  width:9px;height:9px;opacity:.8;
+ }
+ .pgst-whole .pg-docket .cx-random[data-action="v2-random"]>.pg-famm-vfx>.ember.heart~.heart~.heart{display:none}
+}
+@keyframes pg-famm-band{to{background-position-x:101.9607843%}}
+@media(prefers-reduced-motion:reduce){
+ .pgst-whole .pg-docket .cx-random[data-action="v2-random"]>.pg-famm-vfx>.flame:first-child,
+ .pgst-whole .pg-docket .cx-random[data-action="v2-random"]:is(:hover,:focus-visible):not(:disabled)>.pg-famm-vfx>.flame:first-child{
+  animation:none!important;background-position-x:27.4509804%;
+ }
+}
+
+/* Re-seat the painted cels across the seal, behind the badge face and the price. */
+.pgst-whole .pg-entry .pg-order-tagged.pg-order-devilish .pg-sale-corner::before,
+.pgst-whole .pg-entry .pg-order-tagged.pg-order-devilish .pg-promotion-price::before{
+ background-image:url('./sale-rooted-cels.png');animation-duration:1.42s;
+}
+.pgst-whole .pg-entry .pg-order-tagged.pg-order-devilish .pg-sale-corner::before{
+ inline-size:calc(100% - 3px);block-size:47px;inset-inline-end:1px;bottom:15px;
+ filter:drop-shadow(0 0 3px #e8245d4a);
+}
+.pgst-whole .pg-entry .pg-order-tagged.pg-order-devilish .pg-promotion-price::before{
+ inline-size:calc(100% + 3px);block-size:13px;inset-inline-end:-1px;bottom:-2px;
+ opacity:.61;filter:none;
+}
