@@ -7,7 +7,8 @@ const source='const menu='+JSON.stringify(menu)+';'+read('lib/engine-v2.ts')+'\n
 const D=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
 const secret='test-webhook-secret',now=new Date().toISOString();
 const apply=(s,a,extra={})=>D.act(s,menu,a,{actor:'guest',admin:false,id:crypto.randomUUID(),now,...extra});
-async function signed(data,signatureOverride){const raw=JSON.stringify({eventType:'DonationCreated',data});const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);const signature=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,'0')).join('');return new Request('https://example.test/functions/v1/donatex',{method:'POST',headers:{'X-DonateX-Event':'DonationCreated','X-DonateX-Signature':signatureOverride??signature},body:raw});}
+async function signed(data,signatureOverride){return signEnvelope({eventType:'DonationCreated',data},signatureOverride);}
+async function signEnvelope(value,signatureOverride){const raw=JSON.stringify(value);const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);const signature=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,'0')).join('');return new Request('https://example.test/functions/v1/donatex',{method:'POST',headers:{'X-DonateX-Event':'DonationCreated','X-DonateX-Signature':signatureOverride??signature},body:raw});}
 function setup(kind='roulette'){let state=apply(D.initialState(menu),{type:'createIntent',kind,key:'1@highball'}),version=0;const receipts=new Map();const id=state.intents[0].id;const fetch=async(url,o)=>{if(url.endsWith('/auth/v1/user'))return Response.json({id:'11111111-1111-4111-8111-111111111111',is_anonymous:o.headers.Authorization!=='Bearer host'});const a=JSON.parse(o.body);assert.equal(o.headers.apikey,'secret-server');if(url.endsWith('/bar_service_read'))return Response.json({body:state,version,admin:true,donatexReceipts:[...receipts.values()]});if(url.endsWith('/bar_service_write')){if(version!==a.p_expected)return Response.json(false);state=structuredClone(a.p_state);version++;return Response.json(true);}if(url.endsWith('/bar_donatex_read'))return Response.json({body:state,version,receipt:receipts.get(a.p_id)||null});if(url.endsWith('/bar_donatex_commit')){if(receipts.has(a.p_receipt.id)&&(!a.p_resolve||receipts.get(a.p_receipt.id).status!=='review'))return Response.json('duplicate');if(version!==a.p_expected)return Response.json('conflict');receipts.set(a.p_receipt.id,structuredClone(a.p_receipt));state=structuredClone(a.p_state);version++;return Response.json('applied');}assert.fail(url);};const handler=D.createDonatexHandler({url:'https://example.test',secretKey:'secret-server',webhookSecret:secret,fetch,sleep:async()=>{},now:()=>now});const bar=D.createBarHandler({url:'https://example.test',publicKey:'public',secretKey:'secret-server',origins:['https://example.test'],fetch,sleep:async()=>{}});return {bar,handler,id,receipts,get:()=>state,set:s=>state=s,payment:(extra={})=>({id:crypto.randomUUID(),username:'Донатер',message:'[PGST:'+id+']',currency:'RUB',amount:300,amountInRub:300,isTest:false,timestamp:now,...extra})};}
 test('webhook rejects spoofed signature before touching database',async()=>{const b=setup();const r=await b.handler(await signed(b.payment(),'0'.repeat(64)));assert.equal(r.status,401);assert.equal(b.receipts.size,0);assert.equal(b.get().queue.length,0);});
 test('real roulette payment records one result despite concurrent repeats and session reset',async()=>{const b=setup(),data=b.payment();const replies=await Promise.all([b.handler(await signed(data)),b.handler(await signed(data))]);assert.ok(replies.every(r=>r.status===200));assert.equal(b.get().queue.length,1);assert.equal(b.get().rouletteEvents.length,1);assert.equal(b.get().queue[0].purchaseType,'roulette');b.set(D.act(b.get(),menu,{type:'resetSession',confirmation:'СБРОС',expectedRound:b.get().round},{actor:'host',admin:true,id:crypto.randomUUID(),now}));assert.equal((await b.handler(await signed(data))).status,200);assert.equal(b.get().queue.length,0);assert.equal(b.receipts.size,1);});
@@ -36,5 +37,29 @@ test('test or underpaid concrete receipt preserves promotion and the unused froz
   assert.equal((await b.handler(await signed(b.payment(extra)))).status,200);
   assert.deepEqual(b.get().promotionState,before);assert.equal(b.get().intents[0].used,undefined);
   assert.equal(b.get().queue.length,0);
+ }
+});
+
+test('signed non-event JSON is rejected without touching storage',async()=>{
+ const handler=D.createDonatexHandler({url:'https://example.test',secretKey:'secret-server',webhookSecret:secret,fetch:async()=>assert.fail('Storage must stay untouched')});
+ for(const x of [null,[],{},'invalid'])assert.equal((await handler(await signEnvelope(x))).status,400);
+});
+test('webhook never starts another storage request after its response budget is exhausted',async(t)=>{
+ const b=setup();let time=1000; t.mock.method(Date,'now',()=>time);let calls=0;
+ const handler=D.createDonatexHandler({url:'https://example.test',secretKey:'secret-server',webhookSecret:secret,now:()=>now,fetch:async(url)=>{
+  calls++;assert.ok(url.endsWith('/bar_donatex_read'));time+=8050;
+  return Response.json({body:b.get(),version:0,receipt:null});
+ }});
+ assert.equal((await handler(await signed(b.payment()))).status,503);assert.equal(calls,1);
+});
+test('DonateX operator commands never silently use a default live endpoint',async()=>{
+ const {spawnSync}=await import('node:child_process');
+ const {fileURLToPath}=await import('node:url');
+ const script=fileURLToPath(new URL('../scripts/donatex.mjs',import.meta.url));
+ const bootstrap='data:text/javascript,'+encodeURIComponent("globalThis.fetch=()=>{throw Error('network forbidden in test')};");
+ const env={...process.env,DONATEX_TOKEN:'synthetic-test-token',DONATEX_WEBHOOK_SECRET:'synthetic-test-secret',DONATEX_WEBHOOK_URL:''};
+ for(const cmd of ['subscribe','recover']){
+  const run=spawnSync(process.execPath,['--import',bootstrap,script,cmd],{env,encoding:'utf8'});
+  assert.notEqual(run.status,0);assert.match(run.stderr,/Set DONATEX_WEBHOOK_URL explicitly/);
  }
 });

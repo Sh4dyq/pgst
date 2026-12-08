@@ -1,6 +1,6 @@
 (() => {
   const { phaseAt,ease } = PandemoniumSceneMath;
-  const servingNames={shot:'Шот',low:'Низкий стакан',highball:'Хайбол',goblet:'Бокал'};
+  const servingNames={shot:'Шот',low:'Рокс',highball:'Хайбол',goblet:'Бокал'};
   const percent=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:n>0&&n<.001?3:2}).format(n*100)+'%';
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   class RouletteScene {
@@ -23,10 +23,14 @@
     setEvent(event,slots=event?.displaySlots){if(this.event?.id===event?.id)return;this.event=event;this.slots=event?PandemoniumSceneMath.visualSlots(event,slots):null;this.renderedPhase='';if(event)this.buildResult();else {this.result.hidden=true;this.dismiss.hidden=true;this.status.textContent='';this.renderer.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);}}
     buildResult(){
       const e=this.event,w=e.winner,d=w.recipe,type=w.key.split('@')[1];this.result.replaceChildren();
-      const hero=el('div','result-hero'),glass=el('img','result-glass');
-      glass.alt='';glass.src=PandemoniumDrumRenderer.drinkSource(type);
-      glass.style.filter=PandemoniumDrumRenderer.drinkFilter(d.color);hero.append(glass);
-      hero.append(el('div','result-kind',e.mode==='donation'?'ОПЛАЧЕННЫЙ ПРОКРУТ':w.origin==='random'?'СЛУЧАЙНЫЙ ИСХОД':'ВЫБОР ГОЛОСОВАНИЯ'));
+      const hero=el('div','result-hero'),glass=el('div','result-glass');
+      const layers=PandemoniumDrumRenderer.drinkLayers(type,d.color);
+      const body=el('span','result-glass-body'),face=el('img');
+      face.alt='';face.src=layers.face;body.dataset.serving=layers.type;
+      body.style.setProperty('--result-ink',layers.color);
+      body.style.setProperty('--result-mask','url("'+layers.fill+'")');
+      body.append(face);glass.append(body);hero.append(glass);
+      hero.append(el('div','result-kind',e.mode==='donation'?'ОПЛАЧЕННЫЙ ПРОКРУТ':w.origin==='random'?'Random':'ВЫБОР ГОЛОСОВАНИЯ'));
       hero.append(el('h2','result-name',d.name));hero.append(el('p','result-profile',d.profile||''));
       const info=el('aside','result-info');
       if(e.mode==='donation'){info.append(el('span','info-label','Прокрут подарил'),el('strong','result-donor',e.donor||'Аноним'),el('div','result-amount',new Intl.NumberFormat('ru-RU').format(e.amount||0)+' ₽'));}
@@ -62,7 +66,7 @@
         };
         settle(glass,0,.42,8);
         copy.forEach((node,i)=>settle(node,.10+i*.06,.54+i*.06,6));
-        settle(info,.26,.88,6);
+        settle(info,.70,.99,6);
       }
       this.status.textContent=reduced&&!hidden&&['opening','loading','closing','spinning'].includes(state.phase)?'Розыгрыш идёт…':'';
       this.root.dataset.phase=state.phase;this.root.dataset.event=e.id;this.root.dataset.dismissed=String(hidden);

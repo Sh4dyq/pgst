@@ -1,0 +1,83 @@
+.pgst-whole [data-catalog-editor]{width:100%;max-width:1080px}
+.pgst-whole .pg-editor-meta,.pgst-whole .pg-editor-toolbar,.pgst-whole .pg-editor-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.pgst-whole .pg-editor-meta [role=status],.pgst-whole .pg-editor-hint{color:#e2c7d7;font-size:.88rem}
+.pgst-whole .pg-editor-toolbar :is(button,input),.pgst-whole .pg-editor-tabs button{min-height:42px}
+.pgst-whole .pg-editor-tabs [aria-pressed=true],.pgst-whole .pg-editor-list [aria-pressed=true]{background:#624052;color:#fff4e8}
+.pgst-whole .pg-editor-upload{border:1px solid #6f5168;padding:6px 10px;border-radius:6px}
+.pgst-whole .pg-editor-upload input{max-width:220px}
+.pgst-whole .pg-editor-body{display:grid;grid-template-columns:minmax(155px,220px) minmax(0,1fr);gap:18px}
+.pgst-whole .pg-editor-body>aside,.pgst-whole .pg-editor-form{padding:14px;background:#281d27;color:#fff2e9;border:1px solid #604857;border-radius:10px;min-width:0}
+.pgst-whole .pg-editor-list{margin-top:7px;overflow:auto;max-height:58vh;display:grid;align-content:start;gap:4px}
+.pgst-whole .pg-editor-list button{text-align:left;padding:7px;min-height:37px;border:0;border-radius:5px;color:#ffe9dd;background:#3c2a38;overflow-wrap:anywhere}
+.pgst-whole .pg-editor-list small{color:#eab1bf}
+.pgst-whole .pg-editor-fields,.pgst-whole .pg-editor-part{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px;margin-bottom:9px}
+.pgst-whole .pg-editor-part{grid-template-columns:minmax(130px,1.5fr) minmax(82px,.6fr) max-content}
+.pgst-whole [data-catalog-editor] label:not(.pg-editor-check){display:grid;gap:4px;min-width:0;margin:5px 0}
+.pgst-whole [data-catalog-editor] :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;width:100%;min-width:0;padding:7px;background:#1a121d;color:#fff2e8;border:1px solid #846078;border-radius:5px}
+.pgst-whole [data-catalog-editor] textarea{resize:vertical;font:inherit}
+.pgst-whole [data-catalog-editor] button:focus-visible,.pgst-whole [data-catalog-editor] :is(input,textarea,select):focus-visible{outline:2px solid #ffbfd6;outline-offset:2px}
+.pgst-whole [data-catalog-editor] form[data-cat-form]{display:flex;flex-wrap:wrap;align-items:end;gap:7px;margin:6px 0}
+.pgst-whole [data-catalog-editor] form[data-cat-form] label{flex:1}
+@media(max-width:700px){.pgst-whole .pg-editor-body{grid-template-columns:minmax(0,1fr)}.pgst-whole .pg-editor-list{max-height:160px}.pgst-whole .pg-editor-part{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pgst-whole .pg-editor-part button{grid-column:span 2;justify-self:start}}
+@media(max-width:390px){.pgst-whole .pg-editor-fields{grid-template-columns:minmax(0,1fr)}}
+
+.pgst-whole .pg-editor-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:16px}
+.pgst-whole .pg-editor-head h1{margin:.12em 0;line-height:1.04}
+.pgst-whole .pg-editor-head p,.pgst-whole .pg-editor-import p{margin:6px 0;color:#e3c9d8;line-height:1.45}
+.pgst-whole .pg-editor-utilities,.pgst-whole .pg-editor-save{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pgst-whole .pg-editor-stages{display:grid;grid-template-columns:1fr 1fr auto;align-items:center;gap:14px;padding:12px 16px;background:#2d1f2c;border:1px solid #795064;border-radius:12px 12px 12px 3px}
+.pgst-whole .pg-editor-stages>div:not(.pg-editor-save){display:grid;gap:3px}
+.pgst-whole .pg-editor-stages small{color:#e8a7c7;letter-spacing:.07em}
+.pgst-whole .pg-editor-stages span{color:#e0c3d4;font-size:.86rem}
+.pgst-whole .pg-editor-notice{margin:7px 0 12px;min-height:1.3em;color:#ffd9e7}
+.pgst-whole .pg-editor-import{padding:14px;background:#2c1b29;border:1px solid #955c75;border-radius:11px 11px 3px 11px;margin:0 0 14px}
+.pgst-whole .pg-editor-import-head,.pgst-whole .pg-editor-directory{display:flex;align-items:center;justify-content:space-between}
+.pgst-whole .pg-editor-import h2,.pgst-whole .pg-editor-import h3{margin:0 0 6px}
+.pgst-whole .pg-editor-import-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pgst-whole .pg-editor-import-options article{padding:12px;background:#3a2837;border:1px solid #684759;border-radius:8px}
+.pgst-whole .pg-editor-import-options [type=file]{padding:6px}
+.pgst-whole .pg-editor-body{grid-template-columns:minmax(210px,254px) minmax(0,1fr);align-items:start}
+.pgst-whole .pg-editor-directory small,.pgst-whole .pg-editor-list small{display:block;color:#e3afc7;font-size:.75rem}
+.pgst-whole .pg-editor-list button>span{display:block}
+.pgst-whole .pg-editor-list button[aria-pressed=true]{box-shadow:inset 3px 0 #f6a4c4}
+.pgst-whole .pg-editor-list{overscroll-behavior:contain;overflow-anchor:none;scrollbar-gutter:stable}
+.pgst-whole .pg-editor-detail{min-width:0}
+.pgst-whole [data-catalog-editor] button{min-height:35px}
+@media(max-width:850px){.pgst-whole .pg-editor-stages{grid-template-columns:1fr 1fr}.pgst-whole .pg-editor-save{grid-column:span 2}}
+@media(max-width:700px){.pgst-whole .pg-editor-import-options,.pgst-whole .pg-editor-body{grid-template-columns:1fr}.pgst-whole .pg-editor-head{align-items:flex-start;flex-direction:column}}
+
+.pgst-whole .pg-admin-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+.pgst-whole .pg-admin-tabs button{min-height:44px}
+.pgst-whole .pg-admin-orders header>p{margin:4px 0 10px;color:#e3c9d8}
+.pgst-whole .pg-admin-price-columns{display:grid;grid-template-columns:minmax(245px,1fr) minmax(0,1.42fr);gap:14px;align-items:start}
+.pgst-whole .pg-admin-orders .v2-tabs{margin-bottom:12px}
+.pgst-whole .pg-admin-drink{margin-top:13px;border-top:1px solid #6f4a61;padding:13px 0 0;display:grid;gap:6px}
+.pgst-whole .pg-admin-drink :is(p,small){margin:0;color:#ead5df;line-height:1.45}
+.pgst-whole .pg-admin-live,.pgst-whole .pg-admin-preview{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:8px;padding:8px 10px;background:#201621;border-radius:6px}
+.pgst-whole .pg-admin-preview strong,.pgst-whole .pg-admin-live strong{font-size:1.25rem;color:#ffd2e6}
+.pgst-whole .pg-admin-rule details{padding:9px 0}
+.pgst-whole .pg-admin-rule fieldset{margin:8px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px;border:1px solid #674359}
+.pgst-whole .pg-admin-rule legend{padding:0 6px}
+.pgst-whole .pg-admin-number input{width:100%;min-width:0}
+@media(max-width:920px){.pgst-whole .pg-admin-price-columns{grid-template-columns:1fr}}
+
+.pgst-whole .pg-admin-search-matches{display:grid;grid-template-columns:1fr;gap:4px;margin-top:6px}.pgst-whole .pg-admin-search-matches button{text-align:left}.pgst-whole .pg-admin-search-matches small{display:block;color:#e5bed2;line-height:1.35}
+
+.pgst-whole #pacing-drink,.pgst-whole #priceTarget{max-width:100%;min-width:0;width:100%;text-overflow:ellipsis}.pgst-whole #pg-pacing [data-pacing-profile]{max-width:36ch;align-self:center;line-height:1.35}
+
+.pgst-whole .pg-price-picker{display:grid;gap:7px;min-width:0}
+.pgst-whole .pg-price-picker>label{margin:0;color:#ead6e1;font-size:.86rem}
+.pgst-whole .pg-price-picker>input,.pgst-whole .pg-price-filter-grid select{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+.pgst-whole .pg-price-picker-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.pgst-whole .pg-price-picker-actions span{font-size:.84rem;color:#d7b5ca}
+.pgst-whole .pg-price-filterbox{margin:1px 0 3px;padding:7px 9px;border:1px solid #614257;border-radius:6px}
+.pgst-whole .pg-price-filterbox summary{cursor:pointer;color:#f5d8e6;font-size:.88rem}
+.pgst-whole .pg-price-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+.pgst-whole .pg-price-filter-grid label{display:grid;gap:4px;min-width:0;margin:0}
+.pgst-whole .pg-admin-search-matches{margin-top:0;max-height:300px;overflow:auto;overscroll-behavior:contain}
+.pgst-whole .pg-admin-search-matches:empty{display:none}
+.pgst-whole .pg-admin-search-matches button{display:grid;gap:3px;padding:9px 10px}
+.pgst-whole .pg-admin-search-matches button[aria-pressed=true]{border-color:#e4a5c1;background:#523348}
+.pgst-whole .pg-admin-drink{margin-top:12px;padding:12px;border:1px solid #68455c;border-radius:8px;background:#2c1f2c}
+
+.pgst-whole .pg-price-picker-actions button{min-width:120px;padding-inline:14px;white-space:nowrap}.pgst-whole .pg-admin-orders>.v2-tabs{display:flex;flex-wrap:wrap;gap:6px}.pgst-whole .pg-admin-orders>.v2-tabs button{min-width:max-content;padding-inline:12px}.pgst-whole .pg-admin-price-columns>.settings-panel{margin-top:0}

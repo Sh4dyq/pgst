@@ -1,42 +1,86 @@
-/* Original hand-drawn cels, rooted along the button rim at fixed pivots. */
-@media (min-width:1024px) and (hover:hover) and (pointer:fine){
- .pgst-whole .pg-docket .cx-random > .pg-famm-vfx,
- .pgst-whole .pg-docket .cx-random > .pg-famm-vfx *{pointer-events:none!important}
- .pgst-whole .pg-docket .cx-random:not([data-action="v2-random"]) > .pg-famm-vfx{opacity:0!important}
- .pgst-whole .pg-docket .cx-random[data-action="v2-random"]>.pg-famm-vfx>.flame:not(:first-child){display:none}
- .pgst-whole .pg-docket .cx-random[data-action="v2-random"]>.pg-famm-vfx>.flame:first-child{
-  position:absolute;inset:auto -4px calc(100% - 5px);width:auto;height:51px;margin:0;
-  transform:none;mask-image:none;opacity:1;
-  background:url('./famm-rooted-cels.png') 0 0 / 5200% 100% no-repeat;
-  filter:drop-shadow(0 0 3px #a42c4f52);
-  animation:pg-famm-band 1.56s steps(52,end) infinite paused;
- }
- .pgst-whole .pg-docket .cx-random[data-action="v2-random"]:is(:hover,:focus-visible):not(:disabled)>.pg-famm-vfx>.flame:first-child{
-  animation-play-state:running;
- }
- .pgst-whole .pg-docket .cx-random[data-action="v2-random"]>.pg-famm-vfx>.ember.heart{
-  width:9px;height:9px;opacity:.8;
- }
- .pgst-whole .pg-docket .cx-random[data-action="v2-random"]>.pg-famm-vfx>.ember.heart~.heart~.heart{display:none}
+/* Staggered copies of the original 52-frame Kevin_Anim sprite, rooted along the whole edge. */
+.pg-fire-edge{
+ position:absolute;display:block;inset:auto 0 calc(100% - var(--fire-seat,6px));height:0;
+ pointer-events:none;isolation:isolate;
 }
-@keyframes pg-famm-band{to{background-position-x:101.9607843%}}
-@media(prefers-reduced-motion:reduce){
- .pgst-whole .pg-docket .cx-random[data-action="v2-random"]>.pg-famm-vfx>.flame:first-child,
- .pgst-whole .pg-docket .cx-random[data-action="v2-random"]:is(:hover,:focus-visible):not(:disabled)>.pg-famm-vfx>.flame:first-child{
-  animation:none!important;background-position-x:27.4509804%;
- }
+.pg-fire-edge::before{
+ content:"";position:absolute;inset:-4px 1.5% auto;height:9px;border-radius:50%;
+ background:radial-gradient(ellipse at center,var(--fire-root,#ff4ba982),transparent 72%);
 }
-
-/* Re-seat the painted cels across the seal, behind the badge face and the price. */
+.pg-fire-edge > i{
+ position:absolute;display:block;bottom:0;left:var(--x);width:var(--w);aspect-ratio:56/108;
+ transform:translateX(-50%) scaleX(var(--flip));transform-origin:50% 100%;
+ background:var(--fire-image) 0 0/5200% 100% no-repeat;
+ opacity:var(--o);animation:pg-fire-edge-cels var(--t) steps(52,end) var(--d) infinite;
+}
+.pg-famm-vfx>.pg-fire-edge{
+ --fire-image:url('./famm-cel-magenta.png');--fire-root:#ff4eaa90;
+}
+.pg-famm-vfx>.pg-fire-edge>i{animation-play-state:paused}
+.pgst-whole .pg-docket .cx-random[data-action="v2-random"]:is(:hover,:focus-visible):not(:disabled)>.pg-famm-vfx>.pg-fire-edge>i{animation-play-state:running}
+.pgst-whole .pg-docket .cx-random:not([data-action="v2-random"])>.pg-famm-vfx{opacity:0!important}
+.pg-famm-vfx>.ember.heart{width:9px;height:9px}
+.pg-sale-corner>.pg-fire-edge,.pg-featured-deal>.pg-fire-edge{
+ --fire-image:url('./sale-hellfire-kevin-crimson.png');--fire-root:#ff345c88;
+}
+.pg-sale-corner>.pg-fire-edge{--fire-seat:7px;inset-inline:-2px;z-index:0}
+.pg-featured-deal>.pg-fire-edge{--fire-seat:6px;inset-inline:11px;z-index:1}
 .pgst-whole .pg-entry .pg-order-tagged.pg-order-devilish .pg-sale-corner::before,
-.pgst-whole .pg-entry .pg-order-tagged.pg-order-devilish .pg-promotion-price::before{
- background-image:url('./sale-rooted-cels.png');animation-duration:1.42s;
+.pgst-whole .pg-entry .pg-order-tagged.pg-order-devilish .pg-sale-corner::after,
+.pgst-whole .pg-entry .pg-order-tagged.pg-order-devilish .pg-promotion-price::before{content:none}
+@keyframes pg-fire-edge-cels{to{background-position-x:101.960784%}}
+@media(prefers-reduced-motion:reduce){.pg-fire-edge>i{animation:none!important;background-position-x:28%}}
+
+/* A low overlapping flame bed with a faint second row from the same painted cels. */
+.pg-fire-edge{
+ --fire-low:.49;--fire-high:.66;--fire-root:#b72b5c82;
 }
-.pgst-whole .pg-entry .pg-order-tagged.pg-order-devilish .pg-sale-corner::before{
- inline-size:calc(100% - 3px);block-size:47px;inset-inline-end:1px;bottom:15px;
- filter:drop-shadow(0 0 3px #e8245d4a);
+.pg-famm-vfx>.pg-fire-edge{--fire-root:#b42b6c84}
+.pg-fire-edge::before{
+ inset:-13px -2px auto;height:17px;border-radius:0;
+ background:linear-gradient(to top,transparent 3%,var(--fire-root) 25%,transparent 100%);
+ mask-image:linear-gradient(90deg,transparent 0%,#000 4%,#000 96%,transparent);
 }
-.pgst-whole .pg-entry .pg-order-tagged.pg-order-devilish .pg-promotion-price::before{
- inline-size:calc(100% + 3px);block-size:13px;inset-inline-end:-1px;bottom:-2px;
- opacity:.61;filter:none;
+.pg-fire-edge>i{
+ width:clamp(20px,calc(var(--w) + 10%),66px);
+ transform:translateX(-50%) scale(var(--flip),var(--fire-low));
+ opacity:calc(var(--o) * .59);z-index:1;
+ filter:saturate(.89) brightness(.89);
+ mask-image:linear-gradient(to top,#000 17%,#000b 42%,#0004 72%,transparent 99%);
+}
+.pg-fire-edge>i:nth-child(2n){
+ transform:translateX(-50%) scale(var(--flip),var(--fire-high));
+ opacity:calc(var(--o) * .25);z-index:0;
+ mask-image:linear-gradient(to top,#000 11%,#000b 38%,#0003 69%,transparent 96%);
+}
+.pg-sale-corner>.pg-fire-edge{--fire-low:.42;--fire-high:.57}
+.pg-sale-corner>.pg-fire-edge>i{width:calc(var(--w) + 7%)}
+.pg-featured-deal>.pg-fire-edge{--fire-low:.46;--fire-high:.61}
+
+/* Feather the effect inside the illustrated ends of the control. */
+.pg-famm-vfx>.pg-fire-edge{
+ inset-inline:3px;height:80px;
+ mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 10px),transparent 100%);
+}
+.pg-famm-vfx>.pg-fire-edge::before{inset:auto 0 0;height:13px}
+
+
+/* Infernal glow follows the alpha silhouette of the illustrated frame. */
+.pgst-whole #pg-main .pg-docket .pg-featured-deal.is-devilish{
+ isolation:isolate; overflow:visible; box-shadow:none;
+}
+.pgst-whole #pg-main .pg-docket .pg-featured-deal.is-devilish::before{
+ content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+ background:var(--deal-plaque) center/100% 100% no-repeat;
+ filter:drop-shadow(0 0 2px #ff7254) drop-shadow(0 0 6px #f62c51) drop-shadow(0 0 16px #f30c587f);
+ animation:pg-infernal-frame 2.45s ease-in-out infinite alternate;
+}
+@keyframes pg-infernal-frame{
+ 0%,19%{opacity:.68}
+ 44%{opacity:.92}
+ 58%{opacity:.76}
+ 100%{opacity:1}
+}
+@media(prefers-reduced-motion:reduce){
+ .pgst-whole #pg-main .pg-docket .pg-featured-deal.is-devilish::before{animation:none}
 }

@@ -12,7 +12,7 @@
   const scene=new PandemoniumRouletteScene(root,{hand:false,strengthDisplay:viewerStrength});
   document.removeEventListener('keydown',scene.onKey);
   let events=[],phaseId='',expanded=false,archive=null,focusOrigin=null,lastActive='',tastedUntil=0;
-  adapter.subscribe(next=>{events=next;});
+  adapter.subscribe(next=>{events=next.map(PandemoniumSceneMath.presentationEvent);});
   function close(){
     expanded=false;archive=null;
     if(dialog.open)dialog.close();
@@ -38,7 +38,15 @@
   const place=(slot,on)=>{
     const stage=slot?.closest('.pgst-stage');
     if(slot)slot.hidden=!on;
-    const current=stage?.querySelector('.pgst-current');if(current)current.hidden=on;
+    const current=stage?.querySelector('.pgst-current');
+    if(current){
+      const phase=scene.phase?.phase;
+      const showingDrink=on&&current.dataset.drinkReady==='1'&&['revealing','holding'].includes(phase);
+      current.hidden=on&&!showingDrink;
+      const q=on&&phase==='revealing'&&!scene.media?.matches?scene.phase.progress:1;
+      const opacity=showingDrink&&q<1?String(PandemoniumSceneMath.ease((q-.10)/.60)):'';
+      if(current.style.opacity!==opacity)current.style.opacity=opacity;
+    }
     if(stage){
       const phase=on?(scene.phase?.phase||'opening'):'';
       stage.classList.toggle('pg-drawing',on);stage.dataset.roulettePhase=phase;

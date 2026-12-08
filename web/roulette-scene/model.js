@@ -15,6 +15,14 @@
     return { phase: 'finished', progress: 1, loaded: 6, elapsed };
   }
   function duration(event) { const t = event.timings; return t.openMs + 6*t.loadEachMs + t.closeMs + t.spinMs + t.shotMs + t.revealMs + t.holdMs; }
+  // Legacy schedule: slow short visual phases without moving the advertised result.
+  function presentationEvent(event) {
+    const t=event.timings;
+    if(t.loadEachMs!==220||t.shotMs!==180||t.spinMs!==9000)return event;
+    const staged={...t,openMs:850,loadEachMs:420,closeMs:650,shotMs:420};
+    staged.spinMs=t.spinMs-(staged.openMs-t.openMs)-6*(staged.loadEachMs-t.loadEachMs)-(staged.closeMs-t.closeMs)-(staged.shotMs-t.shotMs);
+    return {...event,timings:staged};
+  }
   // Only for the isolated demo: never use this to rewrite a live server schedule.
   function demoEvent(source, startAt = 0) {
     const e = structuredClone(source);
@@ -38,15 +46,16 @@
       return available.length ? available[seed % available.length] : null;
     });
   }
-  // Integral of a continuous speed curve: acceleration, fast cruise, long deceleration.
+  // Integrated raised-cosine velocity: continuous launch, cruise, brake and stop.
   function spinAngle(p, random) {
-    p = clamp(p); const accel = .09, brake = .68;
-    const cycles = random ? 48 : 23;
-    let integral;
-    if (p < accel) integral = p*p/(2*accel);
-    else if (p < brake) integral = p-accel/2;
-    else { const q = (p-brake)/(1-brake); integral = brake-accel/2+(1-brake)*(q-q*q+q*q*q/3); }
-    return integral / (brake-accel/2+(1-brake)/3) * Math.PI*2*cycles;
+    p=clamp(p);
+    const launch=.24, brake=.47, tail=1-brake;
+    const rise=q=>(q-Math.sin(Math.PI*q)/Math.PI)/2;
+    const fall=q=>(q+Math.sin(Math.PI*q)/Math.PI)/2;
+    const path = p<launch ? launch*rise(p/launch)
+      : p<brake ? launch/2+p-launch : brake-launch/2+tail*fall((p-brake)/tail);
+    const full=brake-launch/2+tail/2;
+    return path/full*Math.PI*2*(random?12:8);
   }
   function visualSlots(event,source=event?.displaySlots||[]){
     const shown=source.filter(v=>v&&v.role!=='random').slice(0,5);
@@ -64,5 +73,5 @@
     return event.mode==='donation'||event.winner.origin==='random'?
       slots.findIndex(v=>v?.role==='random'):slots.findIndex(v=>v?.key===event.winner.key);
   }
-  globalThis.PandemoniumSceneMath = { clamp, ease, phaseAt, duration, demoEvent, demoSlots, spinAngle, visualSlots, visibleWinner };
+  globalThis.PandemoniumSceneMath = { clamp, ease, phaseAt, duration, presentationEvent, demoEvent, demoSlots, spinAngle, visualSlots, visibleWinner };
 })();

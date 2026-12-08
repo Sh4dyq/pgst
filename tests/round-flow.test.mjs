@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync as read} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+const raw=p=>read(new URL('../'+p,import.meta.url),'utf8');
+const preset=JSON.parse(raw('lib/presets/audited-menu.json'));
+const D=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes('const menu='+JSON.stringify(preset)+';\n'+['lib/engine-v2.ts','backend/projection.ts','backend/bar.ts'].map(raw).join('\n'))).toString('base64'));
+const t0=Date.parse('2026-12-07T12:00:00Z');
+const ctx=(offset,actor='host')=>({actor,admin:actor==='host',id:crypto.randomUUID(),now:new Date(t0+offset).toISOString(),random:()=>0.95});
+const menu=s=>D.activeCatalog(s,preset);
+const act=(s,a,offset,actor)=>D.act(s,menu(s),a,ctx(offset,actor));
+const initial=()=>{let s=D.enableCatalog(D.initialState(D.emptyCatalog()),preset);for(const type of ['restoreCatalogPreset','publishCatalog'])s=D.actCatalog(s,preset,{type,expectedRevision:s.menuCatalog.revision},ctx(0));return s;};
+const ballot=(s,drink,ms,who)=>act(s,{type:'vote',drinkId:drink.id,serving:drink.preferredServing,round:s.round},ms,who);
+const turn=(s,ms,q=s.active)=>act(s,{type:'advanceTurn',orderId:q.id,expectedTurn:q.turnsDone},ms);
+test('roulette winner immediately becomes current; final turn closes only its ballot and opens a fresh one',()=>{
+ let s=initial();
+ const [first,second]=menu(s).drinks.filter(d=>!d.archived&&D.plannedTurns(s,menu(s),{drinkId:d.id})>=2);
+ s=act(s,{type:'setNickname',nickname:'Viewer'},0,'chat');
+ s=ballot(s,first,10,'chat');s=act(s,{type:'closeRound'},20);
+ assert.equal(s.active.drinkId,first.id);assert.equal(s.active.turnsDone,0);assert.equal(s.voting,true);assert.equal(s.round,2);assert.equal(s.queue.length,0);
+ assert.throws(()=>turn(s,30),/рулетки/);
+ assert.throws(()=>act(s,{type:'closeRound'},20000),/последним ходом/);
+ assert.throws(()=>act(s,{type:'vote',drinkId:second.id,serving:second.preferredServing,round:1},1000,'chat'),/новый раунд/);
+ s=ballot(s,second,1000,'chat');
+ const before=s;for(let i=0;i<before.active.turnsTotal-1;i++){s=turn(s,20000+i);assert.equal(s.active.id,before.active.id);assert.equal(s.round,2);assert.equal(Object.keys(s.votes).length,1);}
+ const last={type:'advanceTurn',orderId:s.active.id,expectedTurn:s.active.turnsDone};
+ const step=ctx(25000);const next=D.act(s,menu(s),last,step);
+ assert.equal(next.active.drinkId,second.id);assert.equal(next.active.turnsDone,0);assert.equal(next.queue.length,0);assert.equal(next.round,3);
+ assert.equal(next.rouletteEvents.filter(e=>e.mode==='vote').length,2);
+ assert.equal(next.rouletteEvents.at(-1).winner.recipe.id,second.id);assert.deepEqual(next.votes,{});assert.equal(next.voting,true);
+ assert.strictEqual(D.act(next,menu(next),last,step),next);
+});
+test('donations stay in a private lane while round and voting continue, including legacy queue migration',()=>{
+ let s=initial();s=act(s,{type:'closeRound'},0);
+ const d=menu(s).drinks.find(o=>!o.archived),current=s.active.id;
+ s=act(s,{type:'donate',drinkId:d.id,amount:9000,donor:'PRIVATE-NAME'},10);
+ s=act(s,{type:'spinDonate',amount:9000,donor:'PRIVATE-SPIN'},20);
+ assert.equal(s.queue.length,0);assert.equal(s.donationQueue.length,2);
+ const queued=s.donationQueue[0].id;
+ s=act(s,{type:'startOrder',orderId:queued},30);assert.equal(s.active.id,current);assert.equal(s.donationActive.id,queued);
+ while(s.donationActive)s=turn(s,40,s.donationActive);
+ assert.equal(s.active.id,current);assert.equal(s.round,2);assert.equal(s.rouletteEvents.filter(e=>e.mode==='vote').length,1);
+ const viewer=JSON.stringify(D.viewerProjection(s,menu(s))),host=D.publicState(s,menu(s),'host',true);
+ for(const secret of ['PRIVATE-NAME','PRIVATE-SPIN',queued,'donationQueue','donationActive'])assert(!viewer.includes(secret),secret);
+ assert.equal(host.donationQueue.length,1);assert.deepEqual(D.viewerProjection(s,menu(s)).queue,[]);assert.equal(D.viewerProjection(s,menu(s)).summary.portions,0);
+ const legacy={...s,logicVersion:9,queue:[s.donationQueue[0]],donationQueue:[]},m=D.normalizeState(legacy,menu(s));
+ assert.equal(m.queue.length,0);assert.equal(m.donationQueue.length,1);
+});
+
+test('reset starts public numbering again while old vote ids remain invalid',()=>{
+ let s=initial();s=act(s,{type:'setNickname',nickname:'Tester'},0,'chat');
+ s=act(s,{type:'closeRound'},10);
+ const previous=s.round;
+ s=act(s,{type:'resetSession',confirmation:'\u0421\u0411\u0420\u041e\u0421',expectedRound:previous},30);
+ assert.equal(s.round,previous+1);
+ assert.equal(D.viewerProjection(s,menu(s)).roundNumber,1);
+ assert.equal(s.active,null);
+ assert.equal(s.rouletteEvents.length,0);
+ assert.throws(()=>act(s,{type:'spinVote',round:previous},100,'chat'));
+ s=act(s,{type:'spinVote',round:s.round},100,'chat');
+ s=act(s,{type:'closeRound'},120);
+ assert.equal(D.viewerProjection(s,menu(s)).roundNumber,2);
+ assert.equal(s.rouletteEvents.at(-1).roundNumber,1);
+});

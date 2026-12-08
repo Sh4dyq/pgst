@@ -15,3 +15,10 @@
   .roulette-live .result-glass{max-height:18vh}
   .roulette-live .result-info{margin-top:.65rem;padding-left:.7rem;max-height:none}
 }
+
+/* Same painted linework and liquid mask as the drinks menu. */
+.result-glass{aspect-ratio:252/288;position:relative}
+.result-glass-body{position:absolute;inset:0;display:block}
+.result-glass-body[data-serving="goblet"]{transform:scaleX(.77);transform-origin:50% 100%}
+.result-glass-body::before{content:"";position:absolute;inset:0;background:var(--result-ink);mask:var(--result-mask) center/contain no-repeat;mask-mode:alpha}
+.result-glass-body img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}

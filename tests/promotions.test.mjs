@@ -26,9 +26,9 @@ test('devil draw uses 666 basis-point threshold and 66.6% discount',()=>{
  const ordinary=D.ensurePromotion(D.initialState(menu),menu,R(.06660,0));
  assert.equal(D.publicPromotion(devil,menu).kind,'devilish');
  assert.equal(D.publicPromotion(ordinary,menu).kind,'ordinary');
- assert.equal(D.quoteDrink(devil,menu,'1').price,100.20);
+ assert.equal(D.quoteDrink(devil,menu,'1').price,100);
  devil.settings.base=1;
- assert.equal(D.quoteDrink(devil,menu,'1').price,.33);
+ assert.equal(D.quoteDrink(devil,menu,'1').price,0);
 });
 test('weighted start uses existing rarity once per drink after availability',()=>{
  const two={...menu,drinks:menu.drinks.slice(0,2).map((d,k)=>k===0?{...d,allowedServings:['low','highball','goblet']}:d)};
@@ -97,21 +97,24 @@ test('session reset uses existing stock, reopens the initial chance and stores a
 });
 
 
-test('generated fresh and reset public snapshots contain a single persisted offer; legacy projections do not advertise one',()=>{
+test('fresh SQL starts with no sale; host preset import reproduces the baseline offer and reset is host-managed',()=>{
  const state=D.initialState(menu);delete state.promotionState;state.logicVersion=3;
  assert.equal(D.viewerProjection(state,menu).promotion,null);
  assert.equal(D.quoteDrink(state,menu,'1').price,300);
  const get=(sql)=>[...read(sql).matchAll(/'((?:[^']|'')*)'::jsonb/g)]
   .map(m=>{try{return JSON.parse(m[1].replace(/''/g,"'"))}catch{return null}})
-  .filter(x=>x?.promotionState||x?.promotion);
+  .filter(x=>x?.menuCatalog||x?.catalog);
  const [body,publicSeed]=get('supabase/setup.sql');
- const [reset,publicReset]=get('supabase/reset-session.sql');
- assert.equal(body.promotionState.serial,1);
- assert.deepEqual(publicSeed.promotion,D.publicPromotion(body,menu));
- assert.deepEqual(publicReset.promotion,D.publicPromotion(reset,menu));
- assert.equal(Object.keys(publicSeed.promotion.prices).length,
-  D.allowedServings(menu.drinks.find(d=>d.id===publicSeed.promotion.drinkId)).length);
- assert.equal(D.ensurePromotion(D.initialState(menu),menu).promotionState.offer.id,publicSeed.promotion.id);
+ assert.equal(body.promotionState.serial,0);
+ assert.equal(publicSeed.promotion,null);
+ assert.deepEqual(publicSeed.catalog.drinks,[]);
+ assert.doesNotMatch(read('supabase/reset-session.sql'),/update\s+bar_private/i);
+ const draft=D.actCatalog(body,menu,{type:'restoreCatalogPreset',expectedRevision:0},{actor:'admin',admin:true,id:'restore',now});
+ const published=D.actCatalog(draft,menu,{type:'publishCatalog',expectedRevision:1},{actor:'admin',admin:true,id:'publish',now});
+ const current=D.activeCatalog(published,menu);
+ const offer=D.viewerProjection(published,current).promotion;
+ assert.equal(published.promotionState.serial,1);
+ assert.equal(Object.keys(offer.prices).length,D.allowedServings(menu.drinks.find(d=>d.id===offer.drinkId)).length);
 });
 
 test('the draw after devil returns directly to 666 bps, then ordinary increases again',()=>{
@@ -128,4 +131,21 @@ test('the draw after devil returns directly to 666 bps, then ordinary increases 
  const repeated=order(next,{promotionRandom:R(.06659,0)});
  assert.equal(repeated.promotionState.chanceBps,666);
  assert.equal(repeated.promotionState.offer.kind,'devilish');
+});
+
+test('whole-ruble checkout matches the public offer and preserves received money and legacy quotes',()=>{
+ const s=D.ensurePromotion(D.initialState(menu),menu,R(0,0));s.settings.base=225;
+ assert.equal(D.quoteDrink(s,menu,'1','highball').price,75);
+ assert.equal(D.viewerProjection(s,menu).promotion.prices['1@highball'].price,75);
+ const opened=apply(s,{type:'createIntent',kind:'drink',key:'1@highball'});const intent=opened.intents[0];assert.equal(intent.price,75);
+ const pay=(state,amount)=>D.prepareDonation(state,menu,{id:crypto.randomUUID(),message:'[PGST:'+intent.id+']',currency:'RUB',amountInRub:amount,isTest:false,timestamp:now},now);
+ assert.equal(pay(opened,74.99).receipt.status,'review');const confirmed=pay(opened,75.42);assert.equal(confirmed.receipt.status,'processed');assert.equal(confirmed.receipt.amount,75.42);assert.equal(confirmed.state.queue[0].amount,75.42);
+ const legacy=structuredClone(opened);legacy.intents[0].price=75.15;assert.equal(pay(legacy,75).receipt.status,'review');assert.equal(pay(legacy,75.15).receipt.status,'processed');
+});
+test('floors after steps and promotions, and paid roulette uses its own final price',()=>{
+ const s=first();s.settings.base=103;assert.equal(D.quoteDrink(s,menu,'1','highball').price,77);
+ s.settings={base:100.30,globalEvery:1,globalStep:.60,drinkEvery:1,drinkStep:.50};s.donations.push({drinkId:'1'});
+ assert.equal(D.price(s,'1',menu,'highball'),101);assert.equal(D.quoteDrink(s,menu,'1','highball').price,76);
+ s.rouletteSettings={base:300.75,every:1,step:.50};s.donations.push({purchaseType:'roulette'});
+ assert.equal(D.roulettePrice(s),301);assert.equal(D.viewerProjection(s,menu).roulettePrice,301);assert.equal(apply(s,{type:'createIntent',kind:'roulette'}).intents[0].price,301);
 });

@@ -1,8 +1,8 @@
 /* Decorative 2D roulette. It only renders the existing event and never draws a winner. */
 (() => {
   const {clamp,ease,spinAngle}=PandemoniumSceneMath, tau=Math.PI*2;
-  const hub=[.497,.517];
-  const wells=[[.496,.235],[.735,.380],[.731,.659],[.490,.788],[.252,.657],[.254,.379]].map(([x,y])=>[x-hub[0],y-hub[1]]);
+  const hub=[.497,.501];
+  const wells=[[.4984,.2204],[.7517,.3635],[.7495,.6486],[.4977,.7767],[.2469,.6480],[.2440,.3634]].map(([x,y])=>[x-hub[0],y-hub[1]]);
   const stopFor=index=>index<0?0:((-Math.PI/2-Math.atan2(wells[index][1],wells[index][0]))%tau+tau)%tau;
   const mix=(a,b,t)=>a+(b-a)*t;
   const cubic=(a,b,c,d,t)=>{const m=1-t;return m*m*m*a+3*m*m*t*b+3*m*t*t*c+t*t*t*d;};
@@ -20,10 +20,19 @@
     value=Math.imul(value^(value>>>15),0x846ca68b);
     return ((value^(value>>>16))>>>0)/4294967296;
   }
-  const base=document.currentScript.src,art={},colors=new Map();
-  for(const k of ['drum','shot','highball','low','goblet','bottom','shelf','wood',...sparkKeys,'impact-painted','impact-crescent','impact-dust','slot-halo']){
+  const base=document.currentScript.src,art={},colors=new Map(),types=['shot','low','highball','goblet'];
+  const glass={},defaultColor='#b983a2';
+  const typeFor=type=>types.includes(type)?type:'shot';
+  const colorFor=color=>/^#[0-9a-f]{6}$/i.test(color||'')?color:defaultColor;
+  const slotType=slot=>typeFor(slot.serving||slot.key?.split('@')[1]);
+  const loadArt=path=>{const img=new Image();img.src=new URL(path,base).href;return img;};
+  for(const type of types){
+    const path='../tavern/catalog-glass/'+type;
+    glass[type]={face:loadArt(path+'-art.webp'),fill:loadArt(path+'-fill.webp'),bottom:loadArt('sprites/base-'+type+'.png')};
+  }
+  for(const k of ['drum','shelf','wood',...sparkKeys,'impact-painted','impact-crescent','impact-dust','slot-halo']){
     const img=art[k]=new Image();
-    img.src=new URL(k==='drum'?'drum-face.webp':'sprites/'+k+'.webp',base).href;
+    img.src=new URL(k==='drum'?'drum-scalloped.webp':'sprites/'+k+'.webp',base).href;
   }
   function artFilter(hex){
     if(!/^#[0-9a-f]{6}$/i.test(hex||''))return 'none';
@@ -53,18 +62,30 @@
       c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,this.canvas.width,this.canvas.height);
       c.setTransform(this.canvas.width/this.width,0,0,this.canvas.height/this.height,0,0);
     }
-    static drinkFilter(color){return artFilter(color);}
-    static drinkSource(serving){return (art[serving]||art.shot).src;}
-    static drinkImage(serving,color){
-      return tinted(art[serving]||art.shot,color);
+    static drinkLayers(serving,color){
+      const type=typeFor(serving),{face,fill,bottom}=glass[type];
+      return {type,face:face.src,fill:fill.src,bottom:bottom.src,color:colorFor(color)};
     }
-    cup(x,y,r,color){
-      this.blit(tinted(art.bottom,color),x-r,y-r,r*2,r*2);
+    static drinkImage(serving,color){
+      const type=typeFor(serving),{face,fill}=glass[type],ink=colorFor(color);
+      if(!face.naturalWidth||!fill.naturalWidth)return face;
+      const key='cel:'+type+':'+ink;
+      if(colors.has(key))return colors.get(key);
+      const tile=document.createElement('canvas');tile.width=face.naturalWidth;tile.height=face.naturalHeight;
+      const ctx=tile.getContext('2d');
+      ctx.fillStyle=ink;ctx.fillRect(0,0,tile.width,tile.height);
+      ctx.globalCompositeOperation='destination-in';ctx.drawImage(fill,0,0,tile.width,tile.height);
+      ctx.globalCompositeOperation='source-over';ctx.drawImage(face,0,0);
+      if(colors.size>=96)colors.delete(colors.keys().next().value);
+      colors.set(key,tile);return tile;
+    }
+    cup(x,y,r,slot){
+      this.blit(tinted(glass[slotType(slot)].bottom,colorFor(slot.color)),x-r,y-r,r*2,r*2);
     }
     uprightCup(x,y,r,color,tilt,serving){
-      const c=this.ctx,img=DrumRenderer.drinkImage(serving,color);
-      const height=r*({shot:1.39,low:1.55,highball:2.56,goblet:2.37}[serving]||1.76);
-      const width=height*img.width/img.height;
+      const c=this.ctx,type=typeFor(serving),img=DrumRenderer.drinkImage(type,color);
+      const height=r*2.7;
+      const width=height*(252/288)*(type==='goblet'?.77:1);
       const h=height*(1-tilt*.53);
       c.save();c.translate(x,y);c.rotate(-tilt*.24);
       this.blit(img,-width/2,r*.99-h,width,h);
@@ -157,9 +178,9 @@
       }
     }
     spinTextures(slots,d){
-      const ready=art.drum.naturalWidth&&art.bottom.naturalWidth;
+      const ready=art.drum.naturalWidth&&slots.every(v=>!v||glass[slotType(v)].bottom.naturalWidth);
       const size=Math.min(640,Math.max(128,Math.round(d*this.canvas.width/this.width)));
-      const key=size+':'+slots.map(v=>v?.color||'-').join(',');
+      const key=size+':'+slots.map(v=>v?slotType(v)+':'+colorFor(v.color):'-').join(',');
       if(!ready)return null;
       if(this.spinCache?.key===key)return this.spinCache;
       // Flatten the drum and six inserts once, then pre-bake the angular exposure once.
@@ -168,7 +189,7 @@
       this.ctx=sharpCtx;
       sharpCtx.save();sharpCtx.translate(size/2,size/2);
       this.spriteFace(size*.97);
-      slots.forEach((v,i)=>{if(v){const [a,b]=wells[i];this.cup(a*size*.97,b*size*.97,size*.97*.094,v.color);}});
+      slots.forEach((v,i)=>{if(v){const [a,b]=wells[i];this.cup(a*size*.97,b*size*.97,size*.97*.094,v);}});
       sharpCtx.restore();this.ctx=old;
       const blur=document.createElement('canvas');blur.width=blur.height=size;
       const g=blur.getContext('2d');g.globalCompositeOperation='lighter';g.globalAlpha=1/25;
@@ -179,9 +200,10 @@
       return this.spinCache={key,sharp,blur};
     }
     paintSpin(textures,x,y,d,angle,speed){
-      const c=this.ctx,a=speed*.90,w=d/.97;
-      c.save();c.translate(x,y);c.rotate(angle);c.globalCompositeOperation='lighter';
-      c.globalAlpha=1-a;this.blit(textures.sharp,-w/2,-w/2,w,w);
+      const c=this.ctx,a=speed*.38,w=d/.97;
+      c.save();c.translate(x,y);c.rotate(angle);
+      // Preserve the full opaque face; the blur is only an overlay.
+      this.blit(textures.sharp,-w/2,-w/2,w,w);
       if(a>.005){c.globalAlpha=a;this.blit(textures.blur,-w/2,-w/2,w,w);}
       c.restore();
     }
@@ -204,7 +226,7 @@
       const fullSpin=spinAngle(1,random),travel=fullSpin+lastAngle-goal;
       const angleAt=p=>lastAngle-travel*spinAngle(p,random)/fullSpin;
       const angle=loading?indexAngle:phase==='closing'?lastAngle:phase==='spinning'?angleAt(q):goal;
-      const opacity=phase==='opening'?ease(q):phase==='revealing'?1-ease(q*1.55):1;
+      const opacity=phase==='opening'?.86+.14*ease(q):phase==='revealing'?1-ease(q*1.55):1;
       const hitAt=.43,shotCels=450;
       const beat=phase==='firing'?(q-hitAt)*shotCels:phase==='revealing'?(1-hitAt)*shotCels+q*320:-shotCels;
       const hasWinner=winning>=0;
@@ -229,12 +251,12 @@
       }
       const paint=(rotation,alpha)=>{
         c.save();c.globalAlpha=alpha;c.translate(axisX,axisY);c.scale(2-squeeze,squeeze);c.rotate(rotation);
-        c.globalAlpha=alpha*(1-picked*.19);
+        c.globalAlpha=alpha;
         this.spriteFace(d);
         slots.forEach((v,i)=>{
           if(!v||(loading&&i>=current))return;
           c.globalAlpha=alpha*(i===winning?1:1-picked*.43);
-          const [sx,sy]=wells[i];this.cup(sx*d,sy*d,d*.094,v.color);
+          const [sx,sy]=wells[i];this.cup(sx*d,sy*d,d*.094,v);
         });
         c.restore();
       };
@@ -268,7 +290,7 @@
           }
           if(turn>0){
             c.save();c.globalAlpha*=turn;c.translate(cupX,cupY);c.scale(1,.52+turn*.48);
-            this.cup(0,0,radius,v.color);c.restore();
+            this.cup(0,0,radius,v);c.restore();
           }
           const randomSlot=v.role==='random';
           const name=randomSlot?'Random':v.role==='popular'&&voted.has(v.key)?v.name:'';
@@ -293,6 +315,9 @@
         const targetX=axisX+(sx*cos-sy*sin)*d*(2-squeeze);
         const targetY=axisY+(sx*sin+sy*cos)*d*squeeze;
         this.spotlight(targetX,targetY,d,picked);
+        if(slots[winning]?.role==='random'){
+          c.save();c.globalAlpha=picked;this.label('Random',axisX,Math.min(H-15,axisY+d*.50),d*.55,Math.max(9,Math.min(16,d*.066)),true);c.restore();
+        }
       }
       if(hasWinner&&beat>=0)this.inkPop(axisX,axisY,d,beat);
     }

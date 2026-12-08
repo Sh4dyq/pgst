@@ -10,6 +10,7 @@
     "prepare:supabase": "node scripts/prepare-supabase.mjs",
     "check:supabase": "node scripts/check-supabase.mjs",
     "build": "node scripts/build.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "preview:constructor": "node scripts/preview-constructor.mjs"
   }
 }
