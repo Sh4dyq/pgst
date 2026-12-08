@@ -81,3 +81,25 @@
 .pgst-whole .pg-admin-drink{margin-top:12px;padding:12px;border:1px solid #68455c;border-radius:8px;background:#2c1f2c}
 
 .pgst-whole .pg-price-picker-actions button{min-width:120px;padding-inline:14px;white-space:nowrap}.pgst-whole .pg-admin-orders>.v2-tabs{display:flex;flex-wrap:wrap;gap:6px}.pgst-whole .pg-admin-orders>.v2-tabs button{min-width:max-content;padding-inline:12px}.pgst-whole .pg-admin-price-columns>.settings-panel{margin-top:0}
+
+.pgst-whole .pg-editor-import-review{margin-top:14px;padding:12px;background:#1a141e;border:1px solid #6f5168;border-radius:8px;min-width:0}
+.pgst-whole .pg-editor-import-review .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0}
+.pgst-whole .pg-editor-import-rows{display:grid;gap:9px;max-height:58vh;overflow:auto;overscroll-behavior:contain}
+.pgst-whole .pg-editor-import-rows fieldset{margin:0;padding:7px;min-width:0;border:1px solid #614257;border-radius:6px}
+.pgst-whole .pg-editor-import-rows legend{padding:0 6px}
+.pgst-whole .pg-editor-import-rows article{padding:8px 7px;border-top:1px solid #443241;overflow-wrap:anywhere}
+.pgst-whole .pg-editor-import-rows article:first-of-type{border-top:0}
+.pgst-whole .pg-editor-import-rows .pg-editor-check{display:flex;gap:8px;align-items:baseline;color:#fff4ed;cursor:pointer}
+.pgst-whole .pg-editor-import-rows .pg-editor-check small{color:#d8b8ce}
+.pgst-whole .pg-editor-import-rows ul{padding:0 0 0 24px;margin:5px 0 2px;list-style:none}
+.pgst-whole .pg-editor-import-rows li{display:grid;grid-template-columns:minmax(90px,130px) minmax(0,1fr);gap:4px 10px;margin-bottom:3px}
+.pgst-whole .pg-editor-import-rows li>span{color:#e1c4d6;font-size:.88rem}
+.pgst-whole .pg-editor-import-review :is(del,ins){display:inline-block;padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pgst-whole .pg-editor-import-review del{color:#ffacb3;background:#501e2c;text-decoration:line-through;margin-right:6px}
+.pgst-whole .pg-editor-import-review ins{color:#b4f1c1;background:#203d30;text-decoration:none}
+@media(max-width:550px){.pgst-whole .pg-editor-import-rows li{grid-template-columns:minmax(0,1fr)}}
+
+.pg-editor-import-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:.6rem 1rem;margin:.75rem 0;border:1px solid #6b405d;padding:.7rem;border-radius:.55rem;min-width:0}
+.pg-editor-import-map p{grid-column:1/-1;margin:0}
+.pg-editor-import-map label{display:grid;gap:.3rem;min-width:0;align-content:start}
+.pg-editor-import-map select{width:100%;min-width:0}

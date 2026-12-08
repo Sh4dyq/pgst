@@ -101,12 +101,19 @@
       ${featuredDiscount()}
     </section>`;
   }
+  function menuFilterCaption(){
+    const n=Number(vf!=='all')+Number(vs!=='all')+selectedIngredients.size+Number(!only);
+    return 'Фильтры'+(n?' · '+n:'');
+  }
+  function refreshMenuFilterCaption(){
+    const summary=$('#pg-catalog-filters > summary');
+    if(summary)summary.textContent=menuFilterCaption();
+  }
   function menuSearch(){
-    const filterN=Number(vf!=='all')+Number(vs!=='all')+selectedIngredients.size+Number(!only);
     return `<div class="cx-search" role="search" aria-label="Поиск по карте">
       <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-label="Найти коктейль, вкус или ингредиент" value="${esc(query)}" placeholder="Название, вкус или ингредиент"></label>
       <details id="pg-catalog-filters" class="pg-catalog-filters"${filtersOpen?' open':''}>
-        <summary>Фильтры${filterN?' · '+filterN:''}</summary>
+        <summary>${menuFilterCaption()}</summary>
         <div class="pg-filter-body"><div class="pg-filter-core">
           <div class="v2-filters"><label>Подача<select id="vf">${vo({all:'Любая подача',...V.SERVINGS},vf)}</select></label><label>Крепость<select id="vs">${vo({all:'Любая крепость',...V.STRENGTHS},vs)}</select></label></div>
           <label class="check-filter"><input id="available" type="checkbox" ${only?'checked':''}>Только доступные</label>
@@ -417,12 +424,11 @@
   document.addEventListener('input',e=>{if(e.target.id==='pg-stock-search'){stockQuery=e.target.value;filterStocks();}});
   document.addEventListener('change',e=>{if(e.target.id==='pg-stock-missing'){stockMissing=e.target.checked;filterStocks();}else if(e.target.id==='available'){
     queueMicrotask(refreshStrengthSlots);
-    const f=$('#pg-catalog-filters summary');
-    if(f){const n=Number(vf!=='all')+Number(vs!=='all')+selectedIngredients.size+Number(!e.target.checked);f.textContent='Фильтры'+(n?' · '+n:'');}
+
   }});
   document.addEventListener('click',e=>{
     const b=e.target.closest('button[data-action="clear-menu"]');if(!b)return;
-    query='';category='Все коктейли';only=true;vf='all';vs='all';selectedIngredients.clear();render();$('#search')?.focus();
+    query='';category='Все коктейли';only=true;vf='all';vs='all';selectedIngredients.clear();preserveMenuFilterScroll(()=>{render();$('#search')?.focus({preventScroll:true});});
   });
-  window.PandemoniumTavern=Object.freeze({shell,glassArt,emptyMenu,recipeMarkup,pageHeading,recommendations,drinkListing,shownCount});
+  window.PandemoniumTavern=Object.freeze({shell,glassArt,emptyMenu,recipeMarkup,pageHeading,recommendations,drinkListing,shownCount,refreshMenuFilterCaption});
 })();
