@@ -2844,3 +2844,29 @@ body:has(.pgst-whole){background:#171116!important;color:#fff1df}
 .pg-manual-option{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;padding:8px 10px;text-align:left;background:#291826;color:#fff4fb;border:1px solid #6c405d;border-radius:8px}
 .pg-manual-option small{flex:none;color:#f3b2d0}
 .pg-manual-option:hover,.pg-manual-option[aria-selected="true"]{background:#56233f;border-color:#da7faa}
+
+/* The host's serving list has no position badge; its second column is the drink name. */
+.pgst-whole .main-content .pg-host-orders{max-width:760px;margin-block:16px}
+.pgst-whole .main-content .pg-host-orders-heading{margin:0 0 7px;gap:12px}
+.pgst-whole .main-content .pg-host-orders-heading>button{padding:7px 12px;min-height:34px}
+.pgst-whole .main-content .pg-host-orders .queue-list{gap:4px;margin:0}
+.pgst-whole .main-content .pg-order-row{
+ grid-template-columns:52px minmax(0,1fr) max-content;gap:9px;min-height:60px;margin:0;padding:4px 9px;
+ background:linear-gradient(100deg,#321e2d,#211620 62%,#21151e);border:0;border-radius:6px
+}
+.pgst-whole .main-content .pg-order-row>.pg-queue-art{width:50px;height:47px}
+.pgst-whole .main-content .pg-order-row>.pg-queue-art>img,
+.pgst-whole .main-content .pg-order-row>.pg-queue-art::before{transform:translateY(var(--pg-order-art-shift,0%))}
+.pgst-whole .main-content .pg-order-row>.pg-queue-art[data-pg-glass-type="shot"]{--pg-order-art-shift:-24%}
+.pgst-whole .main-content .pg-order-row>.pg-queue-art[data-pg-glass-type="low"]{--pg-order-art-shift:-17%}
+.pgst-whole .main-content .pg-order-row>.pg-queue-art[data-pg-glass-type="goblet"]{--pg-order-art-shift:-6.6%}
+.pgst-whole .main-content .pg-order-row>.pg-queue-art[data-pg-glass-type="highball"]{--pg-order-art-shift:-1.6%}
+.pgst-whole .main-content .pg-order-row .queue-info b{display:block;font-size:19px;line-height:1.13}
+.pgst-whole .main-content .pg-order-row .queue-info small{display:inline;margin:0 10px 0 0;font-size:12px;line-height:1.15}
+.pgst-whole .main-content .pg-order-row .inline-actions{grid-column:3;gap:4px;margin:0}
+.pgst-whole .main-content .pg-order-row .inline-actions button{min-height:33px;padding:4px 8px;white-space:nowrap}
+@media(max-width:580px){
+ .pgst-whole .main-content .pg-order-row{grid-template-columns:43px minmax(0,1fr);gap:4px 8px}
+ .pgst-whole .main-content .pg-order-row>.pg-queue-art{grid-row:span 2;width:42px}
+ .pgst-whole .main-content .pg-order-row .inline-actions{grid-column:2;justify-content:flex-start}
+}

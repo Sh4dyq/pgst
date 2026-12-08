@@ -319,15 +319,15 @@
       const first=privateOrder?items[0]:items.find(o=>o.source==='vote')||items[0];
       return items.length?' <ol class="queue-list">'+items.map(o=>{
         const d=o.recipeSnapshot||drink(o.drinkId),unavailable=missing(d),active=privateOrder?s.donationActive:s.active;
-        return '<li class="queue-item">'+glassArt(d,typeFor(o),'pg-queue-art')+
+        return '<li class="queue-item pg-order-row">'+glassArt(d,typeFor(o),'pg-queue-art')+
           '<div class="queue-info"><b>'+esc(d.name)+'</b><small>'+esc(serve(o))+' · '+turnLabel(V.plannedTurns(vstate(),menu,o))+'</small>'+
           (privateOrder&&o.manualDonation?'<small>Добавлен вручную</small>':'')+(privateOrder&&o.donor?'<small>'+esc(o.donor)+'</small>':'')+(unavailable.length?'<small class="danger">Нет: '+esc(unavailable.join(', '))+'</small>':'')+'</div>'+
           '<div class="inline-actions">'+vb('Рецепт','orderRecipe',o.id,'small ghost')+vb('Начать','start',o.id,'small primary',busy||s.paused||!!active||o!==first||unavailable.length)+btn('Убрать','cancel',o.id,'small ghost',busy)+'</div></li>';
       }).join('')+'</ol>':'<p class="muted">Список пуст.</p>';
     };
-    return pageHeading('За стойкой','Подача напитков','Донатные напитки не меняют текущий раунд и не показываются зрителям.')+
-      activeOrder(visibleCocktail('side'))+'<section><div class="inline-actions"><h2 class="pg-queue-label">Донатные заказы</h2>'+vb("Добавить вручную",'manualDonation','','ghost',busy||s.paused||!online)+'</div>'+activeOrder(s.donationActive,true)+list(paid,true)+'</section>'+
-      (orders.length?'<section><h2 class="pg-queue-label">Ручные и ранее сохранённые заказы</h2>'+list(orders,false)+'</section>':'');
+    return pageHeading('За стойкой','Подача напитков','Донатные напитки не меняют текущий раунд и не попадают в публичную очередь сайта.')+
+      activeOrder(visibleCocktail('side'))+'<section class="pg-host-orders"><div class="inline-actions pg-host-orders-heading"><h2 class="pg-queue-label">Донатные заказы</h2>'+vb("Добавить вручную",'manualDonation','','ghost',busy||s.paused||!online)+'</div>'+activeOrder(s.donationActive,true)+list(paid,true)+'</section>'+
+      (orders.length?'<section class="pg-host-orders"><h2 class="pg-queue-label">Ручные и ранее сохранённые заказы</h2>'+list(orders,false)+'</section>':'');
   }
   const groupNames=['Алкоголь','Сиропы','Основы','Энергетики','Сладости','Прочее'];
   const normalize=x=>String(x||'').toLowerCase().replace(/ё/g,'е').trim();
