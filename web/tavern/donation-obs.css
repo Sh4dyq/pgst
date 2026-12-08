@@ -7,8 +7,12 @@
  padding:5px 6px;border-radius:8px 4px 8px 4px;background:#100910}
 #donation-cards li.is-active{background:linear-gradient(126deg,#602342,#2e1230);box-shadow:inset 0 0 0 1px #e78ba867}
 #donation-cards .thumb{width:47px;height:54px}
-#donation-cards .thumb img,#donation-cards .thumb::before{transform:scale(1.13)}
-#donation-cards .thumb[data-type="shot"] img,#donation-cards .thumb[data-type="shot"]::before{transform:scale(1.45)}
+/* Menu glass art is bottom-aligned inside its transparent frame. Center the painted part in OBS. */
+#donation-cards .thumb img,#donation-cards .thumb::before{transform:translateY(var(--obs-glass-shift,0%)) scale(var(--obs-glass-scale,1.13))}
+#donation-cards .thumb[data-type="shot"]{--obs-glass-shift:-35%;--obs-glass-scale:1.45}
+#donation-cards .thumb[data-type="low"]{--obs-glass-shift:-19.4%}
+#donation-cards .thumb[data-type="highball"]{--obs-glass-shift:-2%}
+#donation-cards .thumb[data-type="goblet"]{--obs-glass-shift:-7.5%}
 #donation-cards .donation-copy{min-width:0}
 #donation-cards .donation-donor{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px;color:#edbbcf;font-size:12px;line-height:1.15;letter-spacing:0;font-weight:600;text-align:start}
 #donation-cards .drink-label{font-size:14px;line-height:1.16;font-weight:720;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
