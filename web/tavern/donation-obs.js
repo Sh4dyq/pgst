@@ -24,11 +24,17 @@ function buildQueue(state){
 window.PandemoniumDonationObs={buildQueue};
 const widget=byId('donation-widget');
 if(!widget)return;
-const params=new URLSearchParams(location.search),preview=params.get('preview')==='1',setup=!preview&&params.get('setup')==='1';
+const params=new URLSearchParams(location.search),bar=byId('broadcast'),panel=params.get('panel');
+if(bar&&['current','vote','next'].includes(panel))return;
+const mode=params.get('preview'),preview=mode==='1'||!!bar&&['vote','result','pause','idle','spin'].includes(mode);
+const setup=!preview&&params.get('setup')==='1';
+if(bar&&setup)bar.hidden=true;
 const list=byId('donation-cards'),form=byId('donation-login'),notice=byId('login-state');
 let lastModel='';
 function render(state){
  const queue=buildQueue(state),model=JSON.stringify(queue);
+ const empty=byId('donation-empty');
+ if(empty)empty.hidden=setup||state?.admin!==true||queue.items.length>0;
  if(model===lastModel)return;
  lastModel=model;
  widget.hidden=!queue.items.length||setup;
@@ -43,8 +49,10 @@ function render(state){
  }));
 }
 if(preview){
+ if(bar)bar.dataset.queuePreview='true';
  const item=(id,name,serving,color)=>({id,source:'donation',serving,recipeSnapshot:{name,color}});
- byId('donation-preview').hidden=false;
+ if((bar&&mode==='idle'&&params.get('queue')!=='1')||params.get('queue')==='0'){render({admin:true});return;}
+ byId('donation-preview').hidden=!!bar;
  render({admin:true,donationActive:item('a','Femme Soule','highball','#ed82bd'),donationQueue:[item('b','Violet Confession','goblet','#ab72dc'),item('c','Soul Seal','shot','#d9436b'),item('d','Cola Rosary','low','#a75b46'),item('e','Cherry Fizz','highball','#dc5868')]});
  return;
 }

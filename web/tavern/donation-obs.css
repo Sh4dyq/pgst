@@ -12,3 +12,17 @@
 #donation-login{display:grid;gap:7px;font-size:13px}
 #donation-login label{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px}
 #donation-login input,#donation-login button{font:inherit;padding:5px}
+
+/* Queue within the OBS status overlay: same width, no space cost when empty. */
+#broadcast .donation-widget{display:block;width:auto;min-height:0;margin:6px 0 0;padding:5px 6px 6px;background:#1a0c19;border-radius:8px 4px;box-shadow:none}
+#broadcast .donation-widget header{justify-content:flex-start;gap:8px;margin-bottom:3px;padding:0 1px}
+#broadcast #donation-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#broadcast #donation-cards li{grid-template-columns:27px minmax(0,1fr);gap:4px;min-height:41px;padding:2px 4px}
+#broadcast #donation-cards li:only-child{grid-column:span 2}
+#broadcast #donation-cards .thumb{width:27px;height:36px}
+#broadcast #donation-cards .drink-label{-webkit-line-clamp:2}
+.combined-obs #donation-login{max-width:376px}
+#broadcast>header{gap:8px}
+#broadcast #donation-empty{margin-left:auto;white-space:nowrap;color:#f1dce4;font-size:12px}
+#broadcast #donation-empty:not([hidden])+#connection{margin-left:0}
+#broadcast[data-queue-preview] #donation-empty:not([hidden])+#connection{display:none}

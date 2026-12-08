@@ -1,10 +1,23 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pandemonium · OBS</title>
 <link rel="stylesheet" href="./tavern/bar-obs.css?v=4">
-<script defer src="./config.js"></script><script defer src="./supabase.js"></script><script defer src="./tavern/bar-obs.js?v=3"></script></head>
-<body><main id="broadcast" class="broadcast" aria-label="Состояние бара">
-<header><strong>PANDEMONIUM</strong><span id="round">Подключение</span><span id="connection" role="status" hidden></span></header>
+<link rel="stylesheet" href="./tavern/donation-obs.css?v=3">
+<script defer src="./config.js"></script><script defer src="./supabase.js"></script><script defer src="./tavern/bar-obs.js?v=3"></script><script defer src="./tavern/donation-obs.js?v=3"></script></head>
+<body class="combined-obs"><main id="broadcast" class="broadcast" aria-label="Состояние бара">
+<header><strong>PANDEMONIUM</strong><span id="round">Подключение</span><span id="donation-empty" hidden>Донатная очередь пуста</span><span id="connection" role="status" hidden></span></header>
 <div class="lanes">
 <section data-lane="current" aria-label="Текущий напиток"><span class="thumb" id="current-thumb" hidden aria-hidden="true"><img alt=""></span><div class="copy"><h1>Сейчас</h1><p id="current" class="major">—</p><p id="turns" class="note">—</p><progress id="turnmeter" hidden value="0" max="1" aria-label="Прогресс ходов"></progress></div></section>
 <section data-lane="vote" class="vote" aria-label="Голосование и результат"><span class="thumb" id="vote-thumb" hidden aria-hidden="true"><img alt=""></span><div class="copy"><h1 id="vote-title">Голосование</h1><p id="vote" class="major">—</p><p id="vote-note" class="note"></p></div></section>
-</div></main></body></html>
+</div>
+<section id="donation-widget" class="donation-widget" aria-label="Донатная очередь" hidden>
+<header><strong>Донатная очередь</strong><span id="donation-count"></span><span id="donation-preview" hidden>Демо</span></header>
+<ol id="donation-cards"></ol></section>
+</main>
+<form id="donation-login" hidden>
+<h1>Вход в виджет OBS</h1>
+<p>Настраивай вне эфира. После входа убери <code>?setup=1</code> из URL источника.</p>
+<label>Почта <input id="host-email" type="email" autocomplete="username" required></label>
+<label>Пароль <input id="host-password" type="password" autocomplete="current-password" required></label>
+<button id="host-enter" type="submit">Войти</button>
+<p id="login-state" role="status"></p></form>
+</body></html>
