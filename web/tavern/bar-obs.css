@@ -2,11 +2,11 @@
 :root{color-scheme:dark;font-family:PGSTObsBody,system-ui,sans-serif;color:#fff4ec}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{margin:0;background:transparent;overflow:hidden}
-.broadcast{position:relative;width:min(calc(100% - 8px),590px);margin:4px;padding:5px 7px 7px;border-radius:13px 6px 13px 6px;background:linear-gradient(100deg,#191017,#311326 51%,#190e17);box-shadow:0 2px 6px #0009,inset 0 0 0 1px #e39bb22e}
+.broadcast{position:relative;width:min(calc(100% - 8px),376px);margin:4px;padding:5px 7px 7px;border-radius:13px 6px 13px 6px;background:linear-gradient(100deg,#191017,#311326 51%,#190e17);box-shadow:0 2px 6px #0009,inset 0 0 0 1px #e39bb22e}
 header{display:flex;align-items:center;gap:12px;padding:0 3px;margin-bottom:4px;color:#edabc0;font:650 13px/18px PGSTObsBody,system-ui,sans-serif}
 header strong{letter-spacing:.13em;color:#ffe1eb;font-size:12px}
 #connection{margin-left:auto;color:#ffd7a6}
-.lanes{display:grid;grid-template-columns:1fr 1.08fr;gap:5px}
+.lanes{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:5px}
 section{min-width:0;min-height:77px;display:flex;align-items:center;gap:7px;padding:4px 7px;border-radius:8px 4px 8px 4px;background:#120a14cc}
 section.vote{background:linear-gradient(105deg,#421c34,#290d20)}
 .broadcast[data-mode="result"] section.vote{background:linear-gradient(105deg,#661e3b,#36122b)}
@@ -30,4 +30,8 @@ progress::-moz-progress-bar{background:#f48cb8}
 .broadcast[data-panel]:not([data-panel="all"]) .lanes{grid-template-columns:minmax(0,1fr)}
 .broadcast[data-panel="current"] [data-lane]:not([data-lane="current"]),
 .broadcast[data-panel="vote"] [data-lane]:not([data-lane="vote"]){display:none}
-@media(max-width:700px){.broadcast[data-panel="all"] .major{font-size:18px}.broadcast[data-panel="all"] .thumb{width:37px;flex-basis:37px;height:52px}}
+#broadcast[data-panel="all"] section{min-height:72px;gap:6px;padding:4px 6px}
+#broadcast[data-panel="all"] .major{font-size:18px;line-height:1.15}
+#broadcast[data-panel="all"] .thumb{width:34px;flex-basis:34px;height:48px}
+#broadcast #connection{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#broadcast #round{flex:none}

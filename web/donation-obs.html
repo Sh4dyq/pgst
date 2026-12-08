@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pandemonium · Донатная очередь OBS</title>
+<link rel="stylesheet" href="./tavern/bar-obs.css">
+<link rel="stylesheet" href="./tavern/donation-obs.css">
+<script defer src="./config.js"></script><script defer src="./supabase.js"></script><script defer src="./tavern/donation-obs.js"></script></head>
+<body><main id="donation-widget" class="donation-widget" aria-label="Донатная очередь" hidden>
+<header><strong>Донатная очередь</strong><span id="donation-count"></span><span id="donation-preview" hidden>Демо</span></header>
+<ol id="donation-cards"></ol></main>
+<form id="donation-login" hidden>
+<h1>Вход в виджет OBS</h1>
+<p>Настраивай вне эфира. После входа убери <code>?setup=1</code> из URL источника.</p>
+<label>Почта <input id="host-email" type="email" autocomplete="username" required></label>
+<label>Пароль <input id="host-password" type="password" autocomplete="current-password" required></label>
+<button id="host-enter" type="submit">Войти</button>
+<p id="login-state" role="status"></p></form></body></html>

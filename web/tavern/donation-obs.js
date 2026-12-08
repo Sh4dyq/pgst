@@ -1,0 +1,78 @@
+/* OBS donation queue. Reads existing host state; never changes the bar. */
+(()=>{
+'use strict';
+const byId=id=>document.getElementById(id);
+const types=new Set(['shot','low','highball','goblet']), limit=4;
+function buildQueue(state){
+ if(state?.admin!==true)return {items:[],overflow:0};
+ const menu=state.catalog,book=new Map(
+  [...(Array.isArray(menu?.retired)?menu.retired:[]),...(Array.isArray(menu?.drinks)?menu.drinks:[])]
+   .filter(Boolean).map(d=>[String(d.id),d]));
+ const raw=Array.isArray(state.donationQueue)?state.donationQueue:[];
+ const active=state.donationActive?.source==='donation'?state.donationActive:null;
+ const orders=raw.filter(o=>o?.source==='donation'&&(!active||o.id!==active.id));
+ if(active)orders.unshift(active);
+ return {items:orders.slice(0,limit).map(o=>{
+   const fallback=book.get(String(o.drinkId));
+   const d=o.recipeSnapshot||fallback;
+   const name=typeof d?.name==='string'&&d.name.trim()?d.name.trim().slice(0,120):'Напиток';
+   const type=types.has(o.serving)?o.serving:types.has(d?.preferredServing)?d.preferredServing:'highball';
+   const color=/^#[0-9a-f]{6}$/i.test(d?.color||'')?d.color:'#b983a2';
+   return {name,type,color,active:o===active};
+ }),overflow:Math.max(0,orders.length-limit)};
+}
+window.PandemoniumDonationObs={buildQueue};
+const widget=byId('donation-widget');
+if(!widget)return;
+const params=new URLSearchParams(location.search),preview=params.get('preview')==='1',setup=!preview&&params.get('setup')==='1';
+const list=byId('donation-cards'),form=byId('donation-login'),notice=byId('login-state');
+let lastModel='';
+function render(state){
+ const queue=buildQueue(state),model=JSON.stringify(queue);
+ if(model===lastModel)return;
+ lastModel=model;
+ widget.hidden=!queue.items.length||setup;
+ byId('donation-count').textContent=queue.overflow?'ещё +'+queue.overflow:'';
+ list.replaceChildren(...queue.items.map(d=>{
+  const item=document.createElement('li'),thumb=document.createElement('span'),img=document.createElement('img'),copy=document.createElement('div'),label=document.createElement('p');
+  if(d.active){item.className='is-active';const active=document.createElement('small');active.textContent='На стойке';copy.append(active);}
+  thumb.className='thumb';thumb.dataset.type=d.type;thumb.style.setProperty('--pg-fill',d.color);thumb.setAttribute('aria-hidden','true');
+  img.alt='';img.src='./tavern/catalog-glass/'+d.type+'-art.webp';thumb.append(img);
+  label.className='drink-label';label.textContent=d.name;label.title=d.name;copy.append(label);
+  item.append(thumb,copy);return item;
+ }));
+}
+if(preview){
+ const item=(id,name,serving,color)=>({id,source:'donation',serving,recipeSnapshot:{name,color}});
+ byId('donation-preview').hidden=false;
+ render({admin:true,donationActive:item('a','Femme Soule','highball','#ed82bd'),donationQueue:[item('b','Violet Confession','goblet','#ab72dc'),item('c','Soul Seal','shot','#d9436b'),item('d','Cola Rosary','low','#a75b46'),item('e','Cherry Fizz','highball','#dc5868')]});
+ return;
+}
+const client=new PandemoniumSupabase(window.PANDEMONIUM_CONFIG);
+function isHost(){return !!client.session&&!client.session.user?.is_anonymous;}
+function showSetup(label){if(setup)notice.textContent=label;}
+async function refresh(){
+ if(!client.configured||!isHost()){render(null);showSetup('Войди аккаунтом ведущего.');return;}
+ try{
+  const fresh=await client.snapshot(-1);
+  render(fresh);
+  if(fresh?.admin===true){if(setup){form.reset();byId('host-enter').disabled=true;}showSetup('Подключено. Убери ?setup=1 из URL источника OBS.');}
+  else showSetup('У этой сессии нет доступа ведущего.');
+ }catch{render(null);showSetup('Не удалось получить очередь. Проверь вход и соединение.');}
+}
+if(setup){
+ form.hidden=false;
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const button=byId('host-enter'),password=byId('host-password');button.disabled=true;
+  try{
+   if(!client.configured)throw Error('Supabase не настроен');
+   await client.login(byId('host-email').value,password.value);
+   await refresh();
+  }catch{showSetup('Войти не удалось. Проверь почту, пароль и права ведущего.');button.disabled=false;}
+  finally{password.value='';}
+ });
+}
+const tick=async()=>{try{await refresh();}finally{if(!setup)setTimeout(tick,client.pollMs);}};
+void tick();
+})();

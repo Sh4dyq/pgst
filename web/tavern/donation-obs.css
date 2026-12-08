@@ -1,0 +1,14 @@
+.donation-widget,#donation-login{width:min(calc(100% - 8px),590px);margin:4px;padding:8px;
+ border-radius:14px 5px 13px 6px;background:linear-gradient(112deg,#22101e,#351725 46%,#170c15);
+ box-shadow:inset 0 0 0 1px #e396b440,0 3px 7px #000b}
+.donation-widget header{justify-content:space-between;margin-bottom:6px;color:#edbacd}
+#donation-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:5px;margin:0;padding:0;list-style:none}
+#donation-cards li{min-width:0;display:grid;grid-template-columns:39px minmax(0,1fr);align-items:center;gap:6px;min-height:64px;
+ padding:5px 6px;border-radius:8px 4px 8px 4px;background:#100910}
+#donation-cards li.is-active{background:linear-gradient(126deg,#602342,#2e1230);box-shadow:inset 0 0 0 1px #e78ba867}
+#donation-cards .thumb{width:39px;height:53px}
+#donation-cards .drink-label{font-size:14px;line-height:1.16;font-weight:720;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#donation-cards small{display:block;color:#ffadcb;font-size:10px;font-weight:700;letter-spacing:.045em}
+#donation-login{display:grid;gap:7px;font-size:13px}
+#donation-login label{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px}
+#donation-login input,#donation-login button{font:inherit;padding:5px}
