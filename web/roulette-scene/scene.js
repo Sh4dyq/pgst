@@ -1,6 +1,7 @@
 (() => {
   const { phaseAt,ease } = PandemoniumSceneMath;
   const servingNames={shot:'Шот',low:'Рокс',highball:'Хайбол',goblet:'Бокал'};
+  const voteNames=list=>Array.isArray(list)?list.filter(n=>typeof n==='string'&&n.trim()).map(n=>n.trim()):[];
   const percent=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:n>0&&n<.001?3:2}).format(n*100)+'%';
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   class RouletteScene {
@@ -38,11 +39,14 @@
       row('Подача',servingNames[type]||type);row('Крепость',this.options.strengthDisplay?this.options.strengthDisplay(w.strength):w.strength===null?'Не определена':new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(w.strength)+'%');row('Ходы',String(w.turns));row('Шанс напитка',percent(w.probability));
       if(!this.options.obs){const det=el('details','odds-details');det.append(el('summary','','Подробнее о шансе'),el('p','',`Прямой путь: ${percent(w.directProbability)} · Через случай: ${percent(w.randomProbability)}`));info.append(det);}
       if(e.mode==='vote'){
-        const names=(label,list)=>{const box=el('div','voter-group');box.append(el('span','info-label',label));
-          if(!list.length)box.append(el('p','','Нет голосов'));
-          else if(list.length<=3||this.options.obs)box.append(el('p','',list.slice(0,3).join(', ')+(list.length>3?` и ещё ${list.length-3}`:'')));
-          else {const det=el('details');det.append(el('summary','',list.slice(0,3).join(', ')+` и ещё ${list.length-3}`),el('p','',list.join(', ')));box.append(det);}info.append(box);};
-        names('За этот напиток',w.voters);if(e.randomVoters.length)names('За случай',e.randomVoters);
+        const names=(label,list,winner=false)=>{const box=el('div','voter-group'+(winner?' result-winner-voters':''));box.append(el('span','info-label',label));
+          if(!list.length)box.append(el('p','','Прямых голосов не было'));
+          else if(this.options.obs)box.append(el('p','',list.slice(0,3).join(', ')+(list.length>3?` +${list.length-3}`:'')));
+          else box.append(el('p','',list.join(', ')));
+          (winner?hero:info).append(box);};
+        names('Голосовали за напиток',voteNames(w.voters),true);
+        const randomVoters=voteNames(e.randomVoters);
+        if(randomVoters.length)names('За случай',randomVoters);
       }
       this.result.append(hero,info);
       this.resultParts={glass,copy:Array.from(hero.children).slice(1),info};

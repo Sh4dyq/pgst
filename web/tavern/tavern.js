@@ -68,6 +68,20 @@
         '" tabindex="0"'+tipAttrs(name,[caption])+' style="--pg-gauge-empty:'+empty+'%;--pg-gauge-previous:'+was+'%"></span>';
     }).join('');
   }
+  const voteNames=list=>Array.isArray(list)?list.filter(n=>typeof n==='string'&&n.trim()).map(n=>n.trim()):[];
+  function winnerVoters(winner,compact=false){
+    const names=voteNames(winner?.voters);
+    const shown=compact?names.slice(0,2):names;
+    return esc(shown.join(', ')+(shown.length<names.length?' +'+(names.length-shown.length):''))||'Прямых голосов не было';
+  }
+  function hostResultVoters(){
+    if(!host||!s?.admin)return '';
+    const clock=window.PandemoniumRoulette?.getServerTime()??Date.now();
+    const result=(s.rouletteEvents||[]).filter(e=>e.mode==='vote'&&Number.isFinite(e.revealAt)&&e.revealAt<=clock&&e.winner)
+      .reduce((latest,e)=>!latest||e.revealAt>=latest.revealAt?e:latest,null);
+    if(!result)return '';
+    return `<p class="pg-host-result-voters"><b>Кто голосовал за ${esc(result.winner.recipe?.name||'победивший напиток')}:</b> ${winnerVoters(result.winner)}</p>`;
+  }
   function stage(){
     const current=visibleCocktail(), gauges=boardGauges(current);
     const d=drink(current?.drinkId), ready=Boolean(d&&current), answer=ready?`${serve(current)} · Ходы: ${current.turnsDone||0} из ${current.turnsTotal||1} · ${strength(d.id,current.recipeSnapshot||d)}`:'Теперь можно выбрать напиток';
@@ -78,6 +92,7 @@
           <h2 class="pgst-stage-name">${ready?esc(d.name):s?.active?.source==='vote'?'Идёт розыгрыш':'Стойка свободна'}</h2>
           <p>${esc(!ready&&s?.active?.source==='vote'?'Ждём результата':answer)}${ready&&current.roulette?' · Random':''}</p>${ready?strengthSlot(d.id,current.recipeSnapshot):''}
           ${ready?glassArt(d,typeFor(current),'pgst-drink'):''}
+          ${ready&&current.source==='vote'?`<p class="pg-stage-voters"><b>Голосовали:</b> ${winnerVoters({voters:current.chosenBy},true)}</p>`:''}
         </div>
         <div class="pgst-live-slot" id="pgst-live-slot" hidden><p class="pg-live-stage-label" aria-live="polite"></p></div>
       </div>
@@ -372,6 +387,7 @@
         ${now&&view!=='queue'?vb('Прервать','stop',now.id,'ghost small',busy):''}
         ${view==='prices'?'':btn('Платежи'+(receipts?' · '+receipts:''),'v2-adminPanel','payments','ghost small pg-h-pending')}
       </div>
+      ${hostResultVoters()}
     </section>`;
   }
   function navItem(label,id,cls,extra=''){

@@ -28,3 +28,8 @@
 #pg-obs-card .result-row{margin:0;display:flex;align-items:baseline;gap:4px}
 #pg-obs-card .result-row .info-label{display:inline;margin:0;color:#e8c2d5;font-size:inherit;letter-spacing:0}
 #pg-obs-card .result-row strong{font-size:inherit}
+
+#pg-obs-card .result-hero>.result-winner-voters{display:block;grid-column:2;max-height:none;min-width:0;margin:3px 0 0;font:600 clamp(12px,2.1cqw,14px)/1.2 system-ui}
+#pg-obs-card .result-winner-voters .info-label{display:inline;margin-right:.45em;font:inherit;color:#ffd2e4}
+#pg-obs-card .result-winner-voters .info-label::after{content:":"}
+#pg-obs-card .result-winner-voters p{display:inline}

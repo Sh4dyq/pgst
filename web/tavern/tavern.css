@@ -2870,3 +2870,6 @@ body:has(.pgst-whole){background:#171116!important;color:#fff1df}
  .pgst-whole .main-content .pg-order-row>.pg-queue-art{grid-row:span 2;width:42px}
  .pgst-whole .main-content .pg-order-row .inline-actions{grid-column:2;justify-content:flex-start}
 }
+
+.pgst-whole .pg-pulse>.pg-host-result-voters{grid-column:1/-1;margin:0;color:#f8d7e5;font-size:13px;overflow-wrap:anywhere}
+.pgst-whole .pgst-current>.pg-stage-voters{position:absolute;z-index:1;bottom:2%;max-width:100%;border-radius:4px;text-align:center;overflow-wrap:anywhere;color:#ffe4ec;background:#21111ded}
