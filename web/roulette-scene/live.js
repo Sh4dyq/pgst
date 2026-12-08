@@ -11,6 +11,16 @@
   const viewerStrength=n=>strengthLabelFor(n,false), hostStrength=n=>strengthLabelFor(n,true);
   const scene=new PandemoniumRouletteScene(root,{hand:false,strengthDisplay:viewerStrength});
   document.removeEventListener('keydown',scene.onKey);
+  const sfx=new PandemoniumRouletteSfx();
+  const sound=document.createElement('button');sound.type='button';sound.className='mode pg-roulette-sound';
+  let audible=false;
+  function soundLabel(){sound.textContent='Звук рулетки: '+(audible?'вкл.':'выкл.');sound.setAttribute('aria-pressed',String(audible));}
+  soundLabel();
+  sound.addEventListener('click',()=>{
+    audible=!audible;soundLabel();
+    if(audible)void sfx.unlock();else sfx.follow(null,[],0);
+  });
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)sfx.stop();});
   let events=[],phaseId='',expanded=false,archive=null,focusOrigin=null,lastActive='',tastedUntil=0;
   adapter.subscribe(next=>{events=next.map(PandemoniumSceneMath.presentationEvent);});
   function close(){
@@ -75,9 +85,13 @@
     place(slot,showInline);
     const b=document.querySelector('[data-live-open]');
     if(b){
-      const label=event?(showInline?'Розыгрыш крупнее':'Смотреть розыгрыш'):past?'Последний результат':'';
-      b.hidden=!label;if(b.textContent!==label)b.textContent=label;
+      if(sfx.Audio&&sound.previousElementSibling!==b)b.after(sound);
+      const waiting=!event&&events.some(e=>e.startAt>now);
+      const label=waiting?'Рулетка готовится':event?(showInline?'Розыгрыш крупнее':'Смотреть розыгрыш'):past?'Последний результат':'';
+      b.disabled=waiting;b.hidden=!label;if(b.textContent!==label)b.textContent=label;
     }
+    const soundEvent=audible&&event&&!scene.dismissed.has(event.id)?event:null;
+    sfx.follow(soundEvent,null,now);
     const a=typeof s!=='undefined'&&s?.active;
     const aKey=a?a.id+':'+a.turnsDone:'';
     if(a&&lastActive&&aKey!==lastActive&&Number(a.turnsDone)>0)tastedUntil=now+3200;

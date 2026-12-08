@@ -22,17 +22,19 @@ test('the drink is disclosed in the center before the host side panel and never 
  ctx.s.active={source:'donation'};
  assert.equal(ctx.visibleCocktail(),null);
 });
-test('decorative spin accelerates, cruises and brakes to a stationary target',()=>{
+test('drum starts on the recorded accent and crosses one pocket per launch click',()=>{
  const cx=vm.createContext({});
  vm.runInContext(read(new URL('../web/roulette-scene/model.js',import.meta.url),'utf8'),cx);
  const {spinAngle}=cx.PandemoniumSceneMath;
- for(const random of [false,true]){
-  const vel=p=>(spinAngle(p+1e-4,random)-spinAngle(p-1e-4,random))/2e-4;
-  assert.equal(spinAngle(0,random),0);
-  assert.ok(Math.abs(spinAngle(1,random)/(Math.PI*2)-(random?12:8))<1e-10);
-  assert.ok(vel(0)<.01&&vel(1)<.01);
-  assert.ok(vel(.02)<vel(.09)&&vel(.09)<vel(.19)&&vel(.19)<vel(.3));
-  assert.ok(Math.abs(vel(.3)-vel(.4))<1e-6);
-  assert.ok(vel(.55)>vel(.7)&&vel(.7)>vel(.84)&&vel(.84)>vel(.96));
- }
+ const turns=p=>spinAngle(p)/(Math.PI*2);
+ const rps=t=>(turns((t+.001)/9.16)-turns((t-.001)/9.16))/.002;
+ assert.equal(turns(0),0);
+ assert.ok(Math.abs(turns(1)-33)<1e-10);
+ for(const [i,t] of [.025,.105,.170,.230,.280,.325,.365,.405,.445,.485,.525,.560,.595,.625].entries())
+   assert.ok(Math.abs(turns(t/9.16)*6-(i+.25))<1e-8);
+ assert.ok(rps(0)<.1&&rps(9.16)<.1);
+ assert.ok(rps(.1)<rps(.3)&&rps(.4)>4);
+ assert.ok(rps(2.5)>4.4&&rps(4.5)>4.4);
+ assert.ok(rps(5.5)>rps(6.5)&&rps(6.5)>rps(7.5)&&rps(7.5)>rps(8.7));
+ for(let k=1;k<=900;k++)assert.ok(turns(k/900)>=turns((k-1)/900));
 });

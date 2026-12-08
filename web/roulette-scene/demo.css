@@ -8,3 +8,5 @@
 :root.obs .seek-controls{display:none}
 
 @media(max-width:600px){.timeline-row{display:grid;grid-template-columns:1fr auto;gap:8px}.timeline-row #timeline{grid-column:1/-1;grid-row:2;width:100%}.timeline-row #time{text-align:right}.timeline-row #phase,.timeline-row #time{min-width:0}}
+
+.obs-demo-listen{position:fixed;z-index:5;right:12px;bottom:12px;border:1px solid #6b5264;border-radius:8px;background:#1a121b;color:#fcebf7;padding:8px 12px;cursor:pointer}

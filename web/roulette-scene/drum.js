@@ -50,7 +50,15 @@
     if(colors.size>=96)colors.delete(colors.keys().next().value);
     colors.set(key,tile);return tile;
   }
+  function spinPath(winner,random){
+    const from=loadStops.at(-1),to=winner<0?from:from-mod(from-stopFor(winner));
+    const correction=from-to,travel=spinAngle(1)+correction;
+    // Apply slot alignment during braking, not during the accent-driven launch.
+    return {from,to,travel,angleAt:p=>from-spinAngle(p)-correction*ease(clamp((p-.6)/.4))};
+  }
   class DrumRenderer {
+    static spinPath(winner,random){return spinPath(winner,random);}
+
     constructor(canvas) { this.canvas=canvas;this.ctx=canvas.getContext('2d'); }
     resize(width,height){
       const dpr=Math.min(window.devicePixelRatio||1,2);
@@ -216,25 +224,23 @@
       const barFade=loading?1:phase==='closing'?1-ease(q):0;
       const d=Math.min(W*.565,H*.85),x=W*(.50+.205*barFade),y=H*.48;
       const winning=PandemoniumSceneMath.visibleWinner(event,slots);
-      const random=event.winner.origin==='random',lastAngle=loadStops.at(-1);
-      const goal=winning<0?lastAngle:lastAngle-mod(lastAngle-stopFor(winning));
+      const random=event.winner.origin==='random';
+      const {from:lastAngle,to:goal,angleAt}=spinPath(winning,random);
       const loadTime=phase==='opening'?0:phase==='loading'?q*6:6;
       const current=Math.min(5,Math.floor(loadTime));
       const step=loadTime-current;
       const rotate=ease(clamp(step/.36));
       const indexAngle=mix(loadStops[Math.max(0,current-1)],loadStops[current],rotate);
-      const fullSpin=spinAngle(1,random),travel=fullSpin+lastAngle-goal;
-      const angleAt=p=>lastAngle-travel*spinAngle(p,random)/fullSpin;
-      const angle=loading?indexAngle:phase==='closing'?lastAngle:phase==='spinning'?angleAt(q):goal;
+      const motionMs=PandemoniumSceneMath.spinMotionMs(event.timings);
+      const spinQ=PandemoniumSceneMath.spinProgress(q,event.timings);
+      const angle=loading?indexAngle:phase==='closing'?lastAngle:phase==='spinning'?angleAt(spinQ):goal;
       const opacity=phase==='opening'?.86+.14*ease(q):phase==='revealing'?1-ease(q*1.55):1;
-      const hitAt=.43,shotCels=450;
+      const hitAt=PandemoniumSceneMath.flashProgress,shotCels=450;
       const beat=phase==='firing'?(q-hitAt)*shotCels:phase==='revealing'?(1-hitAt)*shotCels+q*320:-shotCels;
       const hasWinner=winning>=0;
       // At peak the painted cel takes over, never exposing the drum in the follow-through.
       const drumVisible=!hasWinner||beat<0;
-      const settle=Math.min(1,410/Math.max(1,event.timings.spinMs));
-      const picked=!hasWinner||!drumVisible?0:phase==='firing'?1:
-        phase==='spinning'?ease((q-1+settle)/settle):0;
+      const picked=hasWinner&&drumVisible&&phase==='firing'?ease(q/.28):0;
       const anticipation=phase==='firing'&&beat<0?ease((q-.19)/.24):0;
       const squeeze=1-anticipation*.019;
       const axisY=y-d*.006*anticipation,axisX=x;
@@ -263,7 +269,7 @@
       let speed=0;
       const textures=phase==='spinning'||phase==='closing'?this.spinTextures(slots,d):null;
       if(drumVisible&&phase==='spinning'&&textures){
-        const lookback=42/Math.max(1,event.timings.spinMs),trail=angleAt(Math.max(0,q-lookback))-angle;
+        const lookback=42/motionMs,trail=angleAt(Math.max(0,spinQ-lookback))-angle;
         speed=clamp(trail/1.18);
         if(picked>0)paint(angle,opacity);
         else this.paintSpin(textures,x,axisY,d,angle,speed);
@@ -302,13 +308,13 @@
         });
       }
       if(phase==='spinning'){
-        const spinMs=Math.max(1,event.timings.spinMs),look=18;
+        const spinMs=motionMs,look=18;
         // Radians per millisecond, normalized to a fixed speed across both event types.
         const speedAt=ms=>{
-          const start=Math.max(0,ms-look),end=Math.min(spinMs,ms+look);
+          const start=clamp(ms-look,0,spinMs),end=clamp(ms+look,0,spinMs);
           return clamp((angleAt(start/spinMs)-angleAt(end/spinMs))/Math.max(1,end-start)/.029);
         };
-        this.skidSparks(x,y,d,q*spinMs,speedAt,event);
+        this.skidSparks(x,y,d,q*event.timings.spinMs,speedAt,event);
       }
       if(picked>0){
         const [sx,sy]=wells[winning],cos=Math.cos(angle),sin=Math.sin(angle);

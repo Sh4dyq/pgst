@@ -15,6 +15,11 @@
     return { phase: 'finished', progress: 1, loaded: 6, elapsed };
   }
   function duration(event) { const t = event.timings; return t.openMs + 6*t.loadEachMs + t.closeMs + t.spinMs + t.shotMs + t.revealMs + t.holdMs; }
+  const flashProgress=.43;
+  // Hold the stopped carousel before the reveal, on the same clock as its audio.
+  const spinMotionMs=({spinMs})=>Math.max(1,spinMs-Math.min(520,spinMs*.15));
+  const spinProgress=(q,t)=>clamp(q*t.spinMs/spinMotionMs(t));
+  const revealOffset=({timings:t})=>t.openMs+6*t.loadEachMs+t.closeMs+t.spinMs+t.shotMs;
   // Legacy schedule: slow short visual phases without moving the advertised result.
   function presentationEvent(event) {
     const t=event.timings;
@@ -24,9 +29,9 @@
     return {...event,timings:staged};
   }
   // Only for the isolated demo: never use this to rewrite a live server schedule.
-  function demoEvent(source, startAt = 0) {
+  function demoEvent(source, startAt = 0, live = false) {
     const e = structuredClone(source);
-    e.timings = { openMs: 850, loadEachMs: 650, closeMs: 700, spinMs: e.winner.origin === 'random' ? 13500 : 9000, shotMs: 450, revealMs: 1000, holdMs: 8000 };
+    e.timings = live ? {openMs:850,loadEachMs:420,closeMs:650,spinMs:9000,shotMs:420,revealMs:1000,holdMs:4500} : { openMs: 850, loadEachMs: 650, closeMs: 700, spinMs: e.winner.origin === 'random' ? 13500 : 9000, shotMs: 450, revealMs: 1000, holdMs: 8000 };
     e.startAt = startAt;
     e.endAt = startAt + duration(e);
     e.revealAt = e.endAt - e.timings.holdMs - e.timings.revealMs;
@@ -46,16 +51,35 @@
       return available.length ? available[seed % available.length] : null;
     });
   }
-  // Integrated raised-cosine velocity: continuous launch, cruise, brake and stop.
-  function spinAngle(p, random) {
-    p=clamp(p);
-    const launch=.24, brake=.47, tail=1-brake;
-    const rise=q=>(q-Math.sin(Math.PI*q)/Math.PI)/2;
-    const fall=q=>(q+Math.sin(Math.PI*q)/Math.PI)/2;
-    const path = p<launch ? launch*rise(p/launch)
-      : p<brake ? launch/2+p-launch : brake-launch/2+tail*fall((p-brake)/tail);
-    const full=brake-launch/2+tail/2;
-    return path/full*Math.PI*2*(random?12:8);
+  // Measured onsets of the approved spin recording in its first 625 ms.
+  // Show the first small movement on the launch accent, then one pocket per click.
+  const sourceSeconds=9.16, pulsesPerTurn=6;
+  const launch=[.025,.105,.170,.230,.280,.325,.365,.405,.445,.485,.525,.560,.595,.625];
+  const spinBeats=[[0,0],...launch.map((t,i)=>[t,i+.25]),
+    [.99,23.25],[2,49.25],[3,77.25],[4,105.25],[4.8,127.25],[5.3,140.25],
+    [6.3,160.25],[7.3,177.25],[8.25,189.25],[8.82,195.25],[9.09,197.85],[sourceSeconds,198]];
+  const beatRate=spinBeats.slice(1).map(([t,n],i)=>(n-spinBeats[i][1])/(t-spinBeats[i][0]));
+  const beatSlope=spinBeats.map((_,i)=>i===0||i===spinBeats.length-1?0:
+    2/(1/beatRate[i-1]+1/beatRate[i]));
+  // Keep the launch intact. Give the last clicks and their decay more room.
+  const taperTimes=[[0,0,1],[.625,.625,1],[6.88,7.30,1],[8.93,9.09,.49],[9.16,9.16,.19]];
+  function spinSourceTime(output) {
+    const t=clamp(output,0,sourceSeconds);
+    if(t<=.625)return t;
+    let i=2;
+    while(i<taperTimes.length-1&&t>taperTimes[i][0])i++;
+    const [a,v,r0]=taperTimes[i-1],[b,w,r1]=taperTimes[i];
+    const h=b-a,u=(t-a)/h;
+    return v+(w-v)*(3*u*u-2*u**3)+h*(r0*u*(1-u)**2-r1*u*u*(1-u));
+  }
+  function spinAngle(p) {
+    const t=spinSourceTime(clamp(p)*sourceSeconds);
+    let i=1;
+    while(i<spinBeats.length-1&&t>spinBeats[i][0])i++;
+    const [a,v]=spinBeats[i-1],[b,w]=spinBeats[i];
+    const u=(t-a)/(b-a),m0=(b-a)*beatSlope[i-1],m1=(b-a)*beatSlope[i];
+    const step=v+(w-v)*(3*u*u-2*u**3)+m0*u*(1-u)**2-m1*u*u*(1-u);
+    return step/pulsesPerTurn*Math.PI*2;
   }
   function visualSlots(event,source=event?.displaySlots||[]){
     const shown=source.filter(v=>v&&v.role!=='random').slice(0,5);
@@ -73,5 +97,5 @@
     return event.mode==='donation'||event.winner.origin==='random'?
       slots.findIndex(v=>v?.role==='random'):slots.findIndex(v=>v?.key===event.winner.key);
   }
-  globalThis.PandemoniumSceneMath = { clamp, ease, phaseAt, duration, presentationEvent, demoEvent, demoSlots, spinAngle, visualSlots, visibleWinner };
+  globalThis.PandemoniumSceneMath = { clamp, ease, phaseAt, duration, revealOffset, flashProgress, spinMotionMs, spinProgress, presentationEvent, demoEvent, demoSlots, spinSourceTime, spinAngle, visualSlots, visibleWinner };
 })();

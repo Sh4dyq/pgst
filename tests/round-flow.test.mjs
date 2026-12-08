@@ -22,9 +22,10 @@ test('roulette winner immediately becomes current; final turn closes only its ba
  assert.throws(()=>act(s,{type:'closeRound'},20000),/последним ходом/);
  assert.throws(()=>act(s,{type:'vote',drinkId:second.id,serving:second.preferredServing,round:1},1000,'chat'),/новый раунд/);
  s=ballot(s,second,1000,'chat');
- const before=s;for(let i=0;i<before.active.turnsTotal-1;i++){s=turn(s,20000+i);assert.equal(s.active.id,before.active.id);assert.equal(s.round,2);assert.equal(Object.keys(s.votes).length,1);}
+ const publishedAt=s.rouletteEvents.at(-1).revealAt-t0;
+ const before=s;for(let i=0;i<before.active.turnsTotal-1;i++){s=turn(s,publishedAt+10+i);assert.equal(s.active.id,before.active.id);assert.equal(s.round,2);assert.equal(Object.keys(s.votes).length,1);}
  const last={type:'advanceTurn',orderId:s.active.id,expectedTurn:s.active.turnsDone};
- const step=ctx(25000);const next=D.act(s,menu(s),last,step);
+ const step=ctx(publishedAt+2000);const next=D.act(s,menu(s),last,step);
  assert.equal(next.active.drinkId,second.id);assert.equal(next.active.turnsDone,0);assert.equal(next.queue.length,0);assert.equal(next.round,3);
  assert.equal(next.rouletteEvents.filter(e=>e.mode==='vote').length,2);
  assert.equal(next.rouletteEvents.at(-1).winner.recipe.id,second.id);assert.deepEqual(next.votes,{});assert.equal(next.voting,true);
