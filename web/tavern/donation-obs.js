@@ -18,7 +18,8 @@ function buildQueue(state){
    const name=typeof d?.name==='string'&&d.name.trim()?d.name.trim().slice(0,120):'Напиток';
    const type=types.has(o.serving)?o.serving:types.has(d?.preferredServing)?d.preferredServing:'highball';
    const color=/^#[0-9a-f]{6}$/i.test(d?.color||'')?d.color:'#b983a2';
-   return {name,type,color,active:o===active};
+   const donor=typeof o.donor==='string'?o.donor.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/gu,' ').trim().slice(0,60):'';
+   return {name,type,color,active:o===active,...(donor?{donor}:{})};
  }),overflow:Math.max(0,orders.length-limit)};
 }
 window.PandemoniumDonationObs={buildQueue};
@@ -45,15 +46,17 @@ function render(state){
   thumb.className='thumb';thumb.dataset.type=d.type;thumb.style.setProperty('--pg-fill',d.color);thumb.setAttribute('aria-hidden','true');
   img.alt='';img.src='./tavern/catalog-glass/'+d.type+'-art.webp';thumb.append(img);
   label.className='drink-label';label.textContent=d.name;label.title=d.name;copy.append(label);
+  copy.className='donation-copy';
+  if(d.donor){const donor=document.createElement('small');donor.className='donation-donor';donor.dir='auto';donor.textContent=d.donor;copy.append(donor);}
   item.append(thumb,copy);return item;
  }));
 }
 if(preview){
  if(bar)bar.dataset.queuePreview='true';
- const item=(id,name,serving,color)=>({id,source:'donation',serving,recipeSnapshot:{name,color}});
+ const item=(id,name,serving,color,donor)=>({id,source:'donation',serving,donor,recipeSnapshot:{name,color}});
  if((bar&&mode==='idle'&&params.get('queue')!=='1')||params.get('queue')==='0'){render({admin:true});return;}
  byId('donation-preview').hidden=!!bar;
- render({admin:true,donationActive:item('a','Femme Soule','highball','#ed82bd'),donationQueue:[item('b','Violet Confession','goblet','#ab72dc'),item('c','Soul Seal','shot','#d9436b'),item('d','Cola Rosary','low','#a75b46'),item('e','Cherry Fizz','highball','#dc5868')]});
+ render({admin:true,donationActive:item('a','Femme Soule','highball','#ed82bd','NightFox'),donationQueue:[item('b','Violet Confession','goblet','#ab72dc','Очень длинный ник для проверки в OBS'),item('c','Soul Seal','shot','#d9436b','Мияби'),item('d','Cola Rosary','low','#a75b46'),item('e','Cherry Fizz','highball','#dc5868')]});
  return;
 }
 const client=new PandemoniumSupabase(window.PANDEMONIUM_CONFIG);
