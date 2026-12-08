@@ -3,10 +3,13 @@ export function prepareDonation(state:State,menu:Menu,data:any,now:string):{stat
  const time=Date.parse(now),amount=typeof data.amountInRub==='number'?data.amountInRub:data.currency==='RUB'?data.amount:NaN;
  if(!Number.isFinite(amount)||amount<0||amount>100000000)throw Error('Invalid donation amount');
  const receipt:DonationReceipt={id:data.id,status:'review',amount:Math.round(amount*100)/100,donor:String(data.username||'Аноним').slice(0,60),receivedAt:now,paidAt:typeof data.timestamp==='string'?data.timestamp:undefined};
- const codes=[...String(data.message||'').matchAll(/\[PGST:([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\]/gi)];
+ const codes=[...String(data.message||'').matchAll(/\[(?:PGST:([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})|бар:\s*([1-9][0-9]{7}))\]/giu)];
  const finish=(reason:string,status:DonationReceipt['status']=data.isTest===true?'test':'review')=>({state,receipt:{...receipt,status,reason}});
  if(!codes.length)return finish('Нет кода заявки',data.isTest===true?'test':'ignored');if(codes.length!==1)return finish('Несколько кодов заявки');
- const id=codes[0][1].toLowerCase(),intent=state.intents?.find(i=>i.id.toLowerCase()===id);receipt.intentId=id;
+ const [,legacy,short]=codes[0];
+ const matches=(state.intents||[]).filter(i=>short?i.paymentCode===short:i.id.toLowerCase()===legacy.toLowerCase());
+ if(matches.length>1)return finish('Код совпал с несколькими заявками');
+ const intent=matches[0];receipt.intentId=intent?.id??legacy?.toLowerCase();
  if(!intent||intent.generation!==state.generation)return finish('Заявка не найдена или сессия сброшена');receipt.kind=intent.kind;
  if(intent.used)return finish('Заявка уже использована');
  const paidAt=Date.parse(data.timestamp);if(!Number.isFinite(paidAt)||paidAt<intent.createdAt-30000||paidAt>intent.expiresAt||paidAt>time+60000)return finish('Заявка просрочена или время платежа некорректно');

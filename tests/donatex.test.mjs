@@ -63,3 +63,33 @@ test('DonateX operator commands never silently use a default live endpoint',asyn
   assert.notEqual(run.status,0);assert.match(run.stderr,/Set DONATEX_WEBHOOK_URL explicitly/);
  }
 });
+
+test('short payment codes retain matching and do not consume test orders',async()=>{
+ const b=setup('drink'), intent=b.get().intents[0], code=intent.paymentCode;
+ assert.match(code,/^[1-9][0-9]{7}$/);
+ const guest=D.publicState(b.get(),menu,'guest',false);
+ assert.equal(guest.myIntents[0].paymentCode,code);
+ assert.deepEqual(D.publicState(b.get(),menu,'other',false).myIntents,[]);
+ const message='Спасибо! [Бар: '+code+'] Счастливого стрима';
+ const demo=b.payment({isTest:true,message});
+ await b.handler(await signed(demo));
+ assert.equal(b.receipts.get(demo.id).status,'test');
+ assert.equal(b.receipts.get(demo.id).intentId,intent.id);
+ assert.equal(b.get().intents[0].used,undefined);
+ const real=b.payment({message});
+ await b.handler(await signed(real));
+ assert.equal(b.receipts.get(real.id).status,'processed');
+ assert.equal(b.get().queue[0].drinkId,'1');
+ assert.equal(b.get().intents[0].used,true);
+});
+test('mixed or ambiguous short payment codes never select an order',async()=>{
+ const b=setup('drink'), intent=b.get().intents[0], tag='[Бар: '+intent.paymentCode+']';
+ const mixed=b.payment({message:tag+' [PGST:'+intent.id+']'});
+ await b.handler(await signed(mixed));
+ assert.equal(b.receipts.get(mixed.id).status,'review');
+ b.get().intents.push({...intent,id:crypto.randomUUID()});
+ const duplicate=b.payment({message:tag});
+ await b.handler(await signed(duplicate));
+ assert.equal(b.receipts.get(duplicate.id).status,'review');
+ assert.equal(b.get().queue.length,0);
+});

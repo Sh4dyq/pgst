@@ -160,7 +160,8 @@ async function viewerDonation(key,kind,title){
    intent=(s?.myIntents||[]).filter(match).at(-1);
   }
   if(!intent){popup?.close();toast('Не удалось получить заявку. Попробуй ещё раз.');return;}
-  const text='[PGST:'+intent.id+'] '+title;
+  const tag=/^[1-9][0-9]{7}$/.test(intent.paymentCode||'')?'[Бар: '+intent.paymentCode+']':'[PGST:'+intent.id+']';
+  const text=tag+' '+title;
   provideClipboardText(text);
   let copied=await Promise.race([earlyCopy,new Promise(resolve=>setTimeout(()=>resolve(false),700))]);
   if(popup&&!popup.closed){
@@ -179,17 +180,54 @@ function manualDonationDialog(){
  if(!host||!s?.admin||busy||s.paused)return;
  const variants=V.availableVariants(vstate(),menu).sort((a,b)=>drink(a.drinkId).name.localeCompare(drink(b.drinkId).name,'ru'));
  if(!variants.length){toast('Нет доступных напитков');return;}
- const options=variants.map(v=>`<option value="${esc(v.key)}">${esc(drink(v.drinkId).name)} · ${esc(V.SERVINGS[v.serving])}</option>`).join('');
- showModal('Добавить донатный напиток',`<h2>Добавить донатный напиток</h2><p>Напиток попадёт в приватную очередь. Платёж не записывается.</p><form data-v2-submit="manualDonation"><label>Поиск по названию<input type="search" data-manual-donation-search autocomplete="off"></label><label>Напиток<select name="key" required><option value="">Выбери напиток</option>${options}</select></label><label>Ник донатера (необязательно)<input name="donor" maxlength="60"></label><button class="primary full" type="submit">Добавить в донатную очередь</button></form>`,'manualDonation');
+ const heading='Добавить донатный напиток';
+ const suggestion=(v,i)=>`<button id="pg-manual-option-${i}" type="button" class="pg-manual-option" role="option" aria-selected="false" tabindex="-1" data-index="${i}"><strong>${esc(v.name)}</strong><small>${esc(v.serving)}</small></button>`;
+ const items=variants.map(v=>({key:v.key,name:drink(v.drinkId).name,serving:V.SERVINGS[v.serving]}));
+ const normalize=value=>value.trim().toLocaleLowerCase('ru').replace(/ё/g,'е');
+ showModal(heading,`<h2>${heading}</h2><p>Напиток попадёт в донатную очередь без записи о платеже.</p><form data-v2-submit="manualDonation"><label for="pg-manual-drink">Напиток</label><input id="pg-manual-drink" type="search" role="combobox" aria-controls="pg-manual-options" aria-expanded="false" aria-autocomplete="list" placeholder="Начни вводить название" autocomplete="off"><input type="hidden" name="key"><div id="pg-manual-options" class="pg-manual-options" role="listbox" aria-label="Подходящие напитки" hidden></div><p data-no-manual-options class="muted" role="status" hidden>Ничего не найдено</p><label>Ник донатера (необязательно)<input name="donor" maxlength="60"></label><button class="primary full" type="submit" disabled>Добавить в донатную очередь</button></form>`,'manualDonation');
+ const form=document.querySelector('form[data-v2-submit="manualDonation"]');
+ const input=form.querySelector('#pg-manual-drink'),list=form.querySelector('#pg-manual-options'),empty=form.querySelector('[data-no-manual-options]'),submit=form.querySelector('[type=submit]');
+ let shown=[],cursor=-1;
+ function reveal(open){
+  list.hidden=!open||!shown.length;empty.hidden=!open||!!shown.length;
+  input.setAttribute('aria-expanded',String(!list.hidden));
+ }
+ function highlight(index){
+  cursor=index;
+  for(const [i,option] of Array.from(list.children).entries())option.setAttribute('aria-selected',String(i===cursor));
+  const option=list.children[cursor];
+  if(option){input.setAttribute('aria-activedescendant',option.id);option.scrollIntoView({block:'nearest'});}
+  else input.removeAttribute('aria-activedescendant');
+ }
+ function refresh(){
+  const q=normalize(input.value);
+  const words=q.split(/\s+/).filter(Boolean);
+  shown=items.filter(v=>words.every(w=>normalize(v.name+' '+v.serving).includes(w)));
+  list.innerHTML=shown.map(suggestion).join('');
+  list.scrollTop=0;highlight(-1);reveal(true);
+ }
+ function choose(index){
+  const item=shown[index];if(!item)return;
+  form.elements.key.value=item.key;input.value=item.name+' · '+item.serving;submit.disabled=false;highlight(-1);reveal(false);
+ }
+ input.addEventListener('input',()=>{form.elements.key.value='';submit.disabled=true;refresh();});
+ input.addEventListener('focus',()=>{if(!form.elements.key.value)refresh();});
+ input.addEventListener('keydown',e=>{
+  if(e.isComposing)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   if(list.hidden)refresh();
+   if(shown.length)highlight(cursor<0?(e.key==='ArrowDown'?0:shown.length-1):Math.max(0,Math.min(shown.length-1,cursor+(e.key==='ArrowDown'?1:-1))));
+  }else if(e.key==='Enter'&&!form.elements.key.value){
+   if(!list.hidden)choose(cursor>=0?cursor:shown.length===1?0:-1);
+  }else if(e.key==='Escape'&&(!list.hidden||!empty.hidden)){highlight(-1);reveal(false);}
+  else return;
+  e.preventDefault();e.stopPropagation();
+ });
+ list.addEventListener('mousedown',e=>{if(e.target.closest('[role=option]'))e.preventDefault();});
+ list.addEventListener('click',e=>{const option=e.target.closest('[data-index]');if(option)choose(Number(option.dataset.index));});
+ input.focus();
 }
-document.addEventListener('input',e=>{
- const search=e.target;if(!search.matches?.('[data-manual-donation-search]'))return;
- const query=search.value.trim().toLocaleLowerCase('ru'),picker=search.form.elements.key;
- for(const option of picker.options){option.hidden=!!option.value&&!option.text.toLocaleLowerCase('ru').includes(query);option.disabled=option.hidden;}
- if(picker.selectedOptions[0]?.hidden)picker.value='';
- const options=Array.from(picker.options).filter(o=>o.value&&!o.hidden);
- if(query&&options.length===1)picker.value=options[0].value;
-});
+
 document.addEventListener('submit',async e=>{
  const form=e.target;if(form.dataset.v2Submit!=='manualDonation')return;
  e.preventDefault();e.stopImmediatePropagation();

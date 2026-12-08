@@ -2837,3 +2837,10 @@ body:has(.pgst-whole){background:#171116!important;color:#fff1df}
  padding:3px 0!important;white-space:nowrap;line-height:1.5;
  font-family:inherit;font-size:12px!important;font-weight:600;color:#f7d5dd;
 }
+
+/* Suggestions for the host-only manual donation picker. */
+.pg-manual-options{display:grid;gap:4px;max-height:min(230px,30vh);overflow-y:auto;overscroll-behavior:contain}
+.pg-manual-options[hidden]{display:none}
+.pg-manual-option{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;padding:8px 10px;text-align:left;background:#291826;color:#fff4fb;border:1px solid #6c405d;border-radius:8px}
+.pg-manual-option small{flex:none;color:#f3b2d0}
+.pg-manual-option:hover,.pg-manual-option[aria-selected="true"]{background:#56233f;border-color:#da7faa}
