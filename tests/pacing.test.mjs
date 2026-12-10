@@ -6,7 +6,7 @@ const menu=JSON.parse(readFileSync(new URL('../lib/menu.json',import.meta.url),'
 const apply=(s,a,extra={})=>E.act(s,menu,a,{actor:'host',admin:true,id:crypto.randomUUID(),now:new Date().toISOString(),...extra});
 const order=(s,id='1')=>apply(s,{type:'enqueue',drinkId:id});
 test('new recipes: correct ABV, assigned glass, independent strength and pacing',()=>{
- const s=E.initialState(menu);
+ const s=E.initialState(menu);s.pacing.referenceAlcoholMl=8;
  for(const d of menu.drinks){assert.deepEqual(E.allowedServings(d),[d.preferredServing]);assert.equal(E.cocktailStrength(s,menu,d.id),d.estimatedAbv);assert.equal(E.plannedTurns(s,menu,{drinkId:d.id}),d.recommendedTurns);assert.equal(d.parts.filter(p=>menu.ingredients.find(i=>i.id===p.id).unit==='мл').reduce((n,p)=>n+p.amount,0),d.volume);assert.equal(d.energy,d.parts.some(p=>menu.ingredients.find(i=>i.id===p.id).group==='Энергетики'));}
  assert.throws(()=>E.parseVariant(menu,'5@low'),/снят/);assert.throws(()=>E.parseVariant(menu,'1@goblet'));
  assert.equal(E.plannedTurns(s,menu,{drinkId:'37'}),1);assert.equal(E.plannedTurns(s,menu,{drinkId:'61'}),3);
@@ -24,7 +24,7 @@ test('double click, retries, turn undo and interruption preserve counts',()=>{
  let s=order(E.initialState(menu),'4');const id=s.queue[0].id;s=apply(s,{type:'startOrder',orderId:id});
  const requestId=crypto.randomUUID(),a={type:'advanceTurn',orderId:id,expectedTurn:0};s=apply(s,a,{id:requestId});assert.strictEqual(apply(s,a,{id:requestId}),s);assert.throws(()=>apply(s,a),/Прогресс/);
  const entryId=s.history.at(-1).id;s=apply(s,{type:'undo',entryId});assert.equal(s.active.turnsDone,0);assert.equal(E.sessionSummary(s,menu).portions,0);
- s=apply(s,a);s=apply(s,{type:'cancelActive',orderId:id});assert.equal(s.active,null);assert.equal(E.sessionSummary(s,menu).portions,.5);
+ s=apply(s,a);s=apply(s,{type:'cancelActive',orderId:id});assert.equal(s.active,null);assert.equal(E.sessionSummary(s,menu).portions,1/3);
 });
 test('turn configuration changes waiting orders; active plans and shots stay fixed',()=>{
  let s=order(E.initialState(menu),'61');s=apply(s,{type:'turnRule',drinkId:'61',turns:3});assert.equal(E.plannedTurns(s,menu,s.queue[0]),3);
@@ -112,8 +112,8 @@ test('edition 9 migration preserves queued volume and ingredients after later re
  assert.equal(state.active.serving,'highball');assert.equal(state.active.recipeSnapshot.volume,200);
 });
 
-test('turn pacing preserves the historical alcohol dose formula inside new serving bounds',()=>{
- const s=E.initialState(menu);
+test('the old eight-milliliter pacing remains available as a manual setting',()=>{
+ const s=E.initialState(menu);s.pacing.referenceAlcoholMl=8;
  assert.equal(E.pureAlcohol(s,menu,'1'),22);assert.equal(E.plannedTurns(s,menu,{drinkId:'1'}),3);
  assert.equal(E.pureAlcohol(s,menu,'4'),16);assert.equal(E.plannedTurns(s,menu,{drinkId:'4'}),2);
  assert.equal(E.plannedTurns(s,menu,{drinkId:'63'}),1); // light low

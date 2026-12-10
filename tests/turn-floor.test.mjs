@@ -18,16 +18,16 @@ const fixture=(s,id,input,serving='highball')=>{
  return d;
 };
 const options=(s,d)=>D.turnLimits(s,menu(s),{drinkId:d.id,recipeSnapshot:d});
-test('all active published drinks meet 4 mL per normal planned turn with the 8 mL reference',()=>{
+test('all active published drinks meet 2 mL per normal planned turn with the new default reference',()=>{
  let s=live();
  assert.equal(menu(s).drinks.filter(d=>!d.archived).length,103);
- assert.equal(D.MIN_PURE_ALCOHOL_ML_PER_TURN,4);
- for(const referenceAlcoholMl of [8,30]) {
+ assert.equal(D.MIN_PURE_ALCOHOL_ML_PER_TURN,2);
+ for(const referenceAlcoholMl of [D.DEFAULT_PURE_ALCOHOL_ML_PER_TURN,8,30]) {
   s={...s,pacing:{referenceAlcoholMl,overrides:{}}};
   for(const d of menu(s).drinks.filter(d=>!d.archived)) {
    const n=D.plannedTurns(s,menu(s),{drinkId:d.id});
    const pure=D.pureAlcohol(s,menu(s),d.id);
-   assert.ok(n>=1&&pure>=4*n,d.name);
+   assert.ok(n>=1&&pure>=2*n,d.name);
    if(d.preferredServing==='shot')assert.equal(n,1,d.name);
   }
  }
@@ -37,7 +37,7 @@ test('all active published drinks meet 4 mL per normal planned turn with the 8 m
  assert.equal(D.cocktailStrength(s,menu(s),'117'),11.9);
 });
 test('normal turns are never silently capped; invalid new plans are rejected',()=>{
- let s=live();const one=fixture(s,'capone',10,'low'),two=fixture(s,'captwo',20),none=fixture(s,'capnone',9.99);
+ let s=live();const one=fixture(s,'capone',5,'low'),two=fixture(s,'captwo',10),none=fixture(s,'capnone',9.99/2);
  assert.deepEqual(options(s,one),{min:1,max:3});
  assert.deepEqual(options(s,two),{min:2,max:3});
  assert.deepEqual(options(s,none),{min:2,max:3});
@@ -50,11 +50,11 @@ test('normal turns are never silently capped; invalid new plans are rejected',()
  assert.equal(D.turnMinimumOk(viewer,viewer.catalog,{drinkId:'capone'}),false);
  assert.equal(D.turnMinimumOk(s,menu(s),{drinkId:'capone'},1),true);
  assert.equal(D.turnMinimumOk(s,menu(s),{drinkId:'captwo'},2),true);
- assert.throws(()=>act(s,{type:'turnRule',drinkId:'capone',turns:2}),/4/);
- assert.throws(()=>act(s,{type:'turnRule',drinkId:'captwo',turns:3}),/4/);
- assert.throws(()=>act(live(),{type:'pacing',referenceAlcoholMl:1}),/4/);
- assert.throws(()=>act(s,{type:'createIntent',kind:'drink',key:'capnone@highball'}),/4/);
- assert.throws(()=>act(s,{type:'enqueue',drinkId:'capnone'}),/4/);
+ assert.throws(()=>act(s,{type:'turnRule',drinkId:'capone',turns:2}),/2/);
+ assert.throws(()=>act(s,{type:'turnRule',drinkId:'captwo',turns:3}),/2/);
+ assert.throws(()=>act(s,{type:'pacing',referenceAlcoholMl:1}),/2/);
+ assert.throws(()=>act(s,{type:'createIntent',kind:'drink',key:'capnone@highball'}),/2/);
+ assert.throws(()=>act(s,{type:'enqueue',drinkId:'capnone'}),/2/);
  assert.ok(!D.roulettePool(s,menu(s)).some(v=>v.drinkId==='capnone'));
 });
 test('three focused non-energy recipes sharpen their flavor and approach 8 mL per normal turn',()=>{
@@ -72,18 +72,18 @@ test('three focused non-energy recipes sharpen their flavor and approach 8 mL pe
  assert.equal(menu(s).drinks.find(d=>d.id==='37').parts.find(p=>p.id==='c4').amount,1);
 });
 test('low strength can be drafted or archived, but not published; no hidden addition to a recipe',()=>{
- let s=live();const low=fixture(s,'low-test',5),unknown=fixture(s,'unknown-test',10);
+ let s=live();const low=fixture(s,'low-test',4.99),unknown=fixture(s,'unknown-test',10);
  let draft=structuredClone(s.menuCatalog.published);
  draft.ingredients.push({id:'mystery',name:'Mystery base',unit:'ml',group:'\u0410\u043b\u043a\u043e\u0433\u043e\u043b\u044c',abv:null});
  unknown.parts[0].id='mystery';draft.drinks.push(low,unknown);
  let d=edit(s,'saveCatalogDraft',{catalog:draft});
  assert.deepEqual(d.menuCatalog.draft.drinks.at(-2),low);
- assert.throws(()=>edit(d,'publishCatalog'),error=>/4/.test(error.message)&&/low-test/.test(error.message)&&/unknown-test/.test(error.message));
+ assert.throws(()=>edit(d,'publishCatalog'),error=>/2/.test(error.message)&&/low-test/.test(error.message)&&/unknown-test/.test(error.message));
  for(const item of draft.drinks.slice(-2))item.archived=true;
  d=edit(edit(s,'saveCatalogDraft',{catalog:draft}),'publishCatalog');
  assert.equal(menu(d).drinks.filter(x=>!x.archived).length,103);
  // No ABV confirmation should not allow a numeric override to create extra turns.
- assert.throws(()=>act(s,{type:'alcoholStrength',ingredientId:'i7',value:null}),/4/);
+ assert.throws(()=>act(s,{type:'alcoholStrength',ingredientId:'i7',value:null}),/2/);
 });
 test('a checkout and its started order retain the frozen plan despite new pacing',()=>{
  let s=live();const id='1';const r=menu(s).drinks.find(d=>d.id===id);
@@ -102,13 +102,13 @@ test('a checkout and its started order retain the frozen plan despite new pacing
  assert.equal(s.donationActive.turnsDone,1);assert.equal(s.history[0].quantity,1/3);
 });
 test('pre-floor checkout is grandfathered and cannot be reopened as a new low order',()=>{
- let s=live();const old=fixture(s,'old',5,'shot');
+ let s=live();const old=fixture(s,'old',4.99,'shot');
  s.menuCatalog.published.drinks.push(old);
  const id=crypto.randomUUID(),key='old@shot';
  s.logicVersion=7;s.intents.push({id,actor:'older',kind:'drink',key,price:200,createdAt:Date.parse(now),expiresAt:Date.parse(now)+600000,generation:s.generation,recipeSnapshot:old});
  const normalized=D.normalizeState(s,menu(s));
  assert.equal(normalized.intents.at(-1).turnsTotal,1);
- assert.throws(()=>act(normalized,{type:'createIntent',kind:'drink',key}),/4/);
+ assert.throws(()=>act(normalized,{type:'createIntent',kind:'drink',key}),/2/);
  const event={id:crypto.randomUUID(),currency:'RUB',amountInRub:200,message:'[PGST:'+id+']',isTest:false,timestamp:now};
  const paid=D.prepareDonation(s,menu(s),event,now);
  assert.equal(paid.receipt.status,'processed');
@@ -116,3 +116,18 @@ test('pre-floor checkout is grandfathered and cannot be reopened as a new low or
  assert.equal(running.donationActive.turnsTotal,1);assert.deepEqual(running.donationActive.recipeSnapshot,old);
 });
 
+
+test('5 mL pacing replaces the old default once without rewriting overrides or locked plans',()=>{
+ const s=live();
+ assert.equal(s.pacing.referenceAlcoholMl,5);
+ const d=menu(s).drinks.find(d=>d.id==='4');
+ const order={drinkId:d.id,serving:d.preferredServing,recipeSnapshot:d,turnsTotal:2};
+ const prior={...s,logicVersion:11,pacing:{referenceAlcoholMl:8,overrides:{'1':2}},active:order,intents:[{kind:'drink',key:'4@highball',turnsTotal:2}]};
+ const migrated=D.normalizeState(prior,menu(s));
+ assert.equal(migrated.pacing.referenceAlcoholMl,5);
+ assert.equal(migrated.pacing.overrides['1'],2);
+ assert.equal(migrated.active.turnsTotal,2);
+ assert.equal(migrated.intents[0].turnsTotal,2);
+ assert.equal(D.normalizeState({...prior,pacing:{...prior.pacing,referenceAlcoholMl:9}},menu(s)).pacing.referenceAlcoholMl,9);
+ assert.equal(D.normalizeState({...migrated,pacing:{...migrated.pacing,referenceAlcoholMl:8}},menu(s)).pacing.referenceAlcoholMl,8);
+});

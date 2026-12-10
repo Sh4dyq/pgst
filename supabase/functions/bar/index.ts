@@ -12,8 +12,14 @@ export type State={menuCatalog?:CatalogState;logicVersion:number;promotionState:
 export const SERVINGS:Record<Serving,string>={low:'Рокс',highball:'Хайбол',shot:'Шот',goblet:'Бокал'};
 export const STRENGTHS:Record<Strength,string>={light:'Лёгкие',medium:'Средние',strong:'Крепкие',unknown:'Не указана'};
 export const VOTE_DELAY=5000;
-export const BAR_LOGIC_VERSION=10;
-export const MIN_PURE_ALCOHOL_ML_PER_TURN=4;
+export const BAR_LOGIC_VERSION=12;
+export const RANDOM_WATER_PROBABILITY=0.0333;
+const randomWaterIngredient={id:'pgst-plain-water',name:'вода',unit:'мл',group:'Прочее'};
+const randomWater:Recipe={id:'pgst-water',name:'Water',category:'Off-menu',profile:'Обычная вода.',volume:250,glass:'Хайбол',parts:[{id:randomWaterIngredient.id,amount:250,unit:randomWaterIngredient.unit}],method:'Налить воду в хайбол.',energy:false,color:'#bbdded',preferredServing:'highball',allowedServings:['highball']};
+const randomWaterKey='pgst-water@highball';
+export const MIN_PURE_ALCOHOL_ML_PER_TURN=2;
+export const DEFAULT_PURE_ALCOHOL_ML_PER_TURN=5;
+const MIN_ABV_FOR_TWO_TURNS=8;
 
 export type CatalogState={revision:number;published:Menu;draft:Menu|null};
 export function catalogContents(menu:Menu):Menu{
@@ -29,7 +35,7 @@ export function enableCatalog(state:State,preset:Menu):State{
 export function activeCatalog(state:State,preset:Menu):Menu{
  if(!state.menuCatalog)return preset;
  const active=state.menuCatalog.published;
- return {...active,retired:[...(preset.drinks||[]),...(preset.retired||[])],retiredIngredients:preset.ingredients,legacy:preset.legacy,previousMenus:preset.previousMenus};
+ return {...active,retired:[randomWater,...(preset.drinks||[]),...(preset.retired||[])],retiredIngredients:[randomWaterIngredient,...preset.ingredients],legacy:preset.legacy,previousMenus:preset.previousMenus};
 }
 function catalogIngredient(menu:Menu,id:string){
  return menu.ingredients.find(i=>i.id===id)||menu.retiredIngredients?.find(i=>i.id===id)||menu.legacy?.ingredients.find(i=>i.id===id)||Object.values(menu.previousMenus||{}).reverse().flatMap(v=>v.ingredients).find(i=>i.id===id);
@@ -54,13 +60,13 @@ function checkedCatalog(raw:any,published:Menu):Menu{
  if(!raw||!Array.isArray(raw.categories)||raw.categories.length>100||!Array.isArray(raw.ingredients)||raw.ingredients.length>400||!Array.isArray(raw.drinks)||raw.drinks.length>500)bad('structure or size');
  if(!raw.categories.every((v:any)=>str(v,1,100))||!uniq(raw.categories))bad('categories');
  for(const i of raw.ingredients){
-  if(!i||!id(i.id)||!str(i.name,1,150)||!str(i.unit,1,32)||!str(i.group,1,100))bad('ingredient');
+  if(!i||!id(i.id)||i.id===randomWaterIngredient.id||!str(i.name,1,150)||!str(i.unit,1,32)||!str(i.group,1,100))bad('ingredient');
   if(i.abv!==undefined&&i.abv!==null&&(!Number.isFinite(i.abv)||i.abv<0||i.abv>100))bad(i.id+' ABV');
  }
  const ingredients=new Map<string,Menu['ingredients'][number]>(raw.ingredients.map((i:any)=>[i.id,i]));
  if(ingredients.size!==raw.ingredients.length||published.ingredients.some(i=>!ingredients.has(i.id)))bad('duplicate or removed ingredient ID');
  for(const d of raw.drinks){
-  if(!d||!id(d.id)||!str(d.name,1,150)||!raw.categories.includes(d.category)||!str(d.profile,0,3500)||!str(d.glass,0,150)||!str(d.method,0,3500)||!Number.isFinite(d.volume)||d.volume<=0||d.volume>5000||typeof d.energy!=='boolean'||!/^#[a-f0-9]{6}$/i.test(d.color)||d.archived!==undefined&&typeof d.archived!=='boolean')bad(d?.id||'recipe');
+  if(!d||!id(d.id)||d.id===randomWater.id||!str(d.name,1,150)||!raw.categories.includes(d.category)||!str(d.profile,0,3500)||!str(d.glass,0,150)||!str(d.method,0,3500)||!Number.isFinite(d.volume)||d.volume<=0||d.volume>5000||typeof d.energy!=='boolean'||!/^#[a-f0-9]{6}$/i.test(d.color)||d.archived!==undefined&&typeof d.archived!=='boolean')bad(d?.id||'recipe');
   if(!Array.isArray(d.allowedServings)||!d.allowedServings.length||!uniq(d.allowedServings)||!d.allowedServings.every((k:any)=>typeof k==='string'&&Object.hasOwn(SERVINGS,k))||!d.allowedServings.includes(d.preferredServing))bad(d.id+' serving');
   if(!Array.isArray(d.parts)||!d.parts.length||d.parts.length>60||!d.parts.every((p:any)=>p&&ingredients.has(p.id)&&Number.isFinite(p.amount)&&p.amount>=0&&p.amount<=5000&&(p.unit===undefined||str(p.unit,1,32)))||!uniq(d.parts.map((p:any)=>p.id)))bad(d.id+' quantities');
  }
@@ -142,7 +148,7 @@ export function defaultServing(d:Menu['drinks'][number]):Serving{return d.prefer
 export function allowedServings(d:Menu['drinks'][number]):Serving[]{return d.allowedServings?.length?d.allowedServings:d.volume===30?['shot']:['low','highball','goblet'];}
 export function variantKey(id:string,type:Serving){return id+'@'+type;}
 export function parseVariant(menu:Menu,key:string,allowArchived=false){const [id,type]=String(key).split('@');if(!menu.drinks.some(d=>d.id===id&&(allowArchived||!d.archived)))throw Error('Напиток снят с карты');const d=drinkById(menu,id),serving=(type||defaultServing(d)) as Serving;if(!allowedServings(d).includes(serving))throw Error('Такая подача недоступна');return {drink:d,drinkId:id,serving,key:variantKey(id,serving)};}
-export function initialState(menu:Menu):State{return {logicVersion:BAR_LOGIC_VERSION,generation:1,promotionState:initialPromotion(),rouletteSettings:{base:300,every:0,step:0},rouletteEvents:[],intents:[],security:{requestsPerMinute:60,participantsPerIp:2},ipParticipants:{},renameAllowed:{},schemaVersion:2,menuVersion:menu.version,active:null,pacing:{referenceAlcoholMl:8,overrides:{}},stocks:Object.fromEntries(menu.ingredients.map(i=>[i.id,{available:true,remaining:null}])),settings:{base:300,globalEvery:5,globalStep:100,drinkEvery:2,drinkStep:150},pricing:{serving:{},strength:{},drink:{},variant:{}},alcoholStrengths:Object.fromEntries(menu.ingredients.filter(i=>i.group==='Алкоголь').map(i=>[i.id,i.abv??ABV[i.name]??null])),queue:[],donationQueue:[],donationActive:null,history:[],donations:[],votes:{},profiles:{},voteTimes:{},spins:{},round:1,voting:true,paused:false,processed:[]};}
+export function initialState(menu:Menu):State{return {logicVersion:BAR_LOGIC_VERSION,generation:1,promotionState:initialPromotion(),rouletteSettings:{base:300,every:0,step:0},rouletteEvents:[],intents:[],security:{requestsPerMinute:60,participantsPerIp:2},ipParticipants:{},renameAllowed:{},schemaVersion:2,menuVersion:menu.version,active:null,pacing:{referenceAlcoholMl:DEFAULT_PURE_ALCOHOL_ML_PER_TURN,overrides:{}},stocks:Object.fromEntries(menu.ingredients.map(i=>[i.id,{available:true,remaining:null}])),settings:{base:300,globalEvery:5,globalStep:100,drinkEvery:2,drinkStep:150},pricing:{serving:{},strength:{},drink:{},variant:{}},alcoholStrengths:Object.fromEntries(menu.ingredients.filter(i=>i.group==='Алкоголь').map(i=>[i.id,i.abv??ABV[i.name]??null])),queue:[],donationQueue:[],donationActive:null,history:[],donations:[],votes:{},profiles:{},voteTimes:{},spins:{},round:1,voting:true,paused:false,processed:[]};}
 export function normalizeState(original:State,menu:Menu):State{
  const base=initialState(menu),s={...base,...structuredClone(original)};s.schemaVersion=2;s.logicVersion=BAR_LOGIC_VERSION;s.promotionState=s.promotionState??initialPromotion();if(s.promotionState.offer&&!menu.drinks.some(d=>d.id===s.promotionState.offer?.drinkId&&!d.archived))s.promotionState.offer=null;s.rouletteSettings={...base.rouletteSettings,...s.rouletteSettings};s.rouletteEvents=s.rouletteEvents||[];s.intents=s.intents||[];s.generation=s.generation||1;s.security={...base.security,...s.security};s.ipParticipants=s.ipParticipants||{};s.renameAllowed=s.renameAllowed||{};if(original.menuVersion!==menu.version){const preserve=(e:any)=>{if(!e.recipeSnapshot){const previous=original.menuVersion?menu.previousMenus?.[original.menuVersion]:undefined;const d=previous?.drinks.find(d=>d.id===e.drinkId)||menu.legacy?.drinks.find(d=>d.id===e.drinkId)||drinkById(menu,e.drinkId);const type=e.serving||defaultServing(d),target={low:140,highball:180,shot:30,goblet:100}[type as Serving],factor=d.allowedServings?1:target/d.volume;e.recipeSnapshot={...d,volume:d.allowedServings?d.volume:target,parts:d.parts.map(p=>{const unit=p.unit||menu.legacy?.ingredients.find(i=>i.id===p.id)?.unit||menu.ingredients.find(i=>i.id===p.id)?.unit;return {...p,unit,amount:unit==='мл'?Math.round(p.amount*factor*10)/10:p.amount};})};}return e;};s.history=s.history.map(preserve);s.queue=s.queue.map(preserve);s.donationQueue=s.donationQueue.map(preserve);s.donations=s.donations.map(preserve);if(s.active)s.active=preserve(s.active);if(s.donationActive)s.donationActive=preserve(s.donationActive);}s.menuVersion=menu.version;s.pacing={...base.pacing,...s.pacing,overrides:s.pacing?.overrides||{}};s.active=s.active||null;s.pricing={...base.pricing,...s.pricing};s.profiles=s.profiles||{};s.voteTimes=s.voteTimes||{};s.spins=s.spins||{};s.alcoholStrengths={...base.alcoholStrengths,...s.alcoholStrengths};
  if(s.menuCatalog){
@@ -151,12 +157,14 @@ export function normalizeState(original:State,menu:Menu):State{
   s.queue=s.queue.filter(o=>o.source!=='donation');
   if(!s.active&&s.queue.some(o=>o.source==='vote'))s.voting=false;
  }
- if(s.menuCatalog&&(original.logicVersion||0)<BAR_LOGIC_VERSION){
+ if(s.menuCatalog&&(original.logicVersion||0)<10){
   // Old quotes did not store their turn counts. Preserve the pre-floor plan at migration.
   for(const intent of s.intents)if(intent.kind==='drink'&&intent.key&&intent.turnsTotal===undefined){
-   try{const [drinkId,serving]=intent.key.split('@');intent.turnsTotal=plannedTurns({...s,menuCatalog:undefined},menu,{drinkId,serving:serving as Serving,recipeSnapshot:intent.recipeSnapshot});}catch{}
+   try{const [drinkId,serving]=intent.key.split('@');intent.turnsTotal=plannedTurns({...s,menuCatalog:undefined,pacing:{...s.pacing,referenceAlcoholMl:original.pacing?.referenceAlcoholMl||8}},menu,{drinkId,serving:serving as Serving,recipeSnapshot:intent.recipeSnapshot});}catch{}
   }
  }
+ // Keep manual pacing and quoted/started plans; replace only the old default.
+ if((original.logicVersion||0)<12&&s.pacing.referenceAlcoholMl===8)s.pacing.referenceAlcoholMl=DEFAULT_PURE_ALCOHOL_ML_PER_TURN;
  if(s.promotionState.offer&&!menu.drinks.some(d=>d.id===s.promotionState.offer?.drinkId&&supportsTurnMinimum(s,menu,d)))s.promotionState.offer=null;
  s.stocks={...original.stocks,...Object.fromEntries(menu.ingredients.map(i=>[i.id,{available:original.stocks?.[i.id]?.available!==false,remaining:null}]))};
  s.votes=Object.fromEntries(Object.entries(s.votes||{}).flatMap(([actor,key])=>{try{return [[actor,key==='random'?'random':parseVariant(menu,key).key]];}catch{return [];}}));return s;
@@ -174,6 +182,7 @@ function confirmedPureAlcohol(s:State,menu:Menu,d:Recipe){
 export function turnMinimumOk(s:State,menu:Menu,order:{drinkId:string;serving?:Serving;recipeSnapshot?:Recipe},turns=plannedTurns(s,menu,order)){
  if(!catalogTurnRules(s))return true;
  const d=order.recipeSnapshot||drinkById(menu,order.drinkId);
+ if(d.id===randomWater.id)return turns===1;
  return confirmedPureAlcohol(s,menu,d)+1e-9>=turns*MIN_PURE_ALCOHOL_ML_PER_TURN;
 }
 function supportsTurnMinimum(s:State,menu:Menu,d:Recipe,serving?:Serving){
@@ -181,22 +190,22 @@ function supportsTurnMinimum(s:State,menu:Menu,d:Recipe,serving?:Serving){
 }
 function assertCatalogTurnMinimum(s:State,menu:Menu){
  const excluded=menu.drinks.filter(d=>!d.archived&&allowedServings(d).some(serving=>!supportsTurnMinimum(s,menu,d,serving)));
- if(excluded.length)throw Error('По выбранному числу игровых ходов не подтверждается 4 мл чистого алкоголя на ход. Проверьте рецепты и крепость основ: '+excluded.map(d=>d.name).join(', ')+'. Рецепты можно сохранить в черновике или архивировать.');
+ if(excluded.length)throw Error('По выбранному числу игровых ходов не подтверждается ' + MIN_PURE_ALCOHOL_ML_PER_TURN + ' мл чистого алкоголя на ход. Проверьте рецепты и крепость основ: '+excluded.map(d=>d.name).join(', ')+'. Рецепты можно сохранить в черновике или архивировать.');
 }
-const turnAvailabilityError='Для выбранного числа игровых ходов не подтверждается 4 мл чистого алкоголя на ход. Проверьте рецепт и крепость основ';
+const turnAvailabilityError='Для выбранного числа игровых ходов не подтверждается ' + MIN_PURE_ALCOHOL_ML_PER_TURN + ' мл чистого алкоголя на ход. Проверьте рецепт и крепость основ';
 export function turnLimits(s:State,menu:Menu,order:{drinkId:string;serving?:Serving;recipeSnapshot?:Recipe}){
  const d=order.recipeSnapshot||drinkById(menu,order.drinkId),form=order.serving||defaultServing(d),strength=cocktailStrength(s,menu,order.drinkId,d);
- if(form==='shot')return {min:1,max:1};
- return {min:form==='highball'||strength===null||strength>=8?2:1,max:3};
+ if(form==='shot'||d.id===randomWater.id)return {min:1,max:1};
+ return {min:form==='highball'||strength===null||strength>=MIN_ABV_FOR_TWO_TURNS?2:1,max:3};
 }
 export function plannedTurns(s:State,menu:Menu,order:{drinkId:string;serving?:Serving;recipeSnapshot?:Recipe;turnsTotal?:number}){
  if(Number.isInteger(order.turnsTotal)&&order.turnsTotal!>=1&&order.turnsTotal!<=3)return order.turnsTotal!;
  const bounds=turnLimits(s,menu,order);if(bounds.max===1)return 1;
  const d=order.recipeSnapshot||drinkById(menu,order.drinkId),pure=pureAlcohol(s,menu,order.drinkId,d),override=s.pacing?.overrides?.[order.drinkId];
- const turns=Number.isFinite(override)&&override>0?override:pure===null?2:Math.round(pure/(s.pacing?.referenceAlcoholMl||8));
+ const turns=Number.isFinite(override)&&override>0?override:pure===null?2:Math.round(pure/(s.pacing?.referenceAlcoholMl||DEFAULT_PURE_ALCOHOL_ML_PER_TURN));
  return Math.max(bounds.min,Math.min(bounds.max,Math.round(turns)));
 }
-export function strengthGroup(n:number|null):Strength{return n===null?'unknown':n<8?'light':n<15?'medium':'strong';}
+export function strengthGroup(n:number|null):Strength{return n===null?'unknown':n<7?'light':n<13?'medium':'strong';}
 export function effectiveRule(s:State,menu:Menu,id:string,serving?:Serving):Settings{const d=drinkById(menu,id),type=serving||defaultServing(d),level=strengthGroup(cocktailStrength(s,menu,id)),p=s.pricing||{};return {...s.settings,...p.strength?.[level],...p.serving?.[type],...p.drink?.[id],...p.variant?.[variantKey(id,type)]};}
 function priceSubtotal(s:State,id:string,menu?:Menu,serving?:Serving){const r=menu?effectiveRule(s,menu,id,serving):s.settings,all=s.donations.filter(x=>!x.void&&!x.roulette&&x.purchaseType!=='roulette'),own=all.filter(x=>x.drinkId===id).length;return kopecks(r.base)+(r.globalEvery?Math.floor(all.length/r.globalEvery)*kopecks(r.globalStep):0)+(r.drinkEvery?Math.floor(own/r.drinkEvery)*kopecks(r.drinkStep):0);}
 export function price(s:State,id:string,menu?:Menu,serving?:Serving){return wholeRubles(priceSubtotal(s,id,menu,serving));}
@@ -214,7 +223,7 @@ const number=(n:unknown,min:number,max:number,integer=false)=>{if(typeof n!=='nu
 function validRule(t:any):Settings{if(!t)throw Error('Проверь настройки цены');return {base:number(t.base,0,1000000,true),globalEvery:number(t.globalEvery,0,10000,true),globalStep:number(t.globalStep,0,1000000,true),drinkEvery:number(t.drinkEvery,0,10000,true),drinkStep:number(t.drinkStep,0,1000000,true)};}
 function sessionRoundNumber(s:State){return Math.max(1,s.round-(s.roundBase??1)+1);}
 function finishBallot(s:State,menu:Menu,id:string,actor:string,iso:string,now:number,random?:()=>number){
- const selected=drawVote(s,menu,random),winner=parseVariant(menu,selected.key),wasRandom=selected.origin==='random',event=makeRouletteEvent(s,menu,id,'vote',now,selected,random);
+ const selected=drawVote(s,menu,random),winner=rouletteVariant(menu,selected.key),wasRandom=selected.origin==='random',event=makeRouletteEvent(s,menu,id,'vote',now,selected,random);
  s.rouletteEvents.push(event);const winning:Order={id,drinkId:winner.drinkId,serving:winner.serving,source:'vote',roulette:wasRandom,spinId:event.id,recipeSnapshot:structuredClone(winner.drink),chosenBy:event.winner.voters,created:iso};
  if(s.menuCatalog)s.active={...winning,turnsTotal:event.winner.turns,turnsDone:0};else s.queue.push(winning);
  s.spins[actor]={key:winner.key,at:now,mode:'round'};s.votes={};s.ipParticipants={};s.voteTimes={};s.round++;s.voting=true;
@@ -324,8 +333,16 @@ export type Draw={key:string;origin:'votes'|'random'};
 export type RouletteEvent={version:1;id:string;mode:'vote'|'donation';round:number;roundNumber?:number;createdAt:number;startAt:number;revealAt:number;endAt:number;timings:{openMs:number;loadEachMs:number;closeMs:number;spinMs:number;shotMs:number;revealMs:number;holdMs:number};randomChance:number;randomVoters:string[];candidates:Odds[];displaySlots:({key:string;name:string;color:string;serving:Serving;role:'popular'|'filler'}|null)[];winner:{key:string;origin:'votes'|'random';probability:number;directProbability:number;randomProbability:number;voters:string[];recipe:Recipe;strength:number|null;turns:number};donor?:string;amount?:number};
 const secureRandom=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
 export function roulettePrice(s:State){const r=s.rouletteSettings||{base:300,every:0,step:0},count=s.donations.filter(d=>!d.void&&(d.purchaseType==='roulette'||d.roulette)).length;return wholeRubles(kopecks(r.base)+(r.every?Math.floor(count/r.every)*kopecks(r.step):0));}
-export function rouletteOdds(s:State,menu:Menu,mode:'vote'|'donation'='vote'):Odds[]{const pool=roulettePool(s,menu),sum=pool.reduce((n,x)=>n+x.weight,0),counts=tally(s,menu),n=Object.values(counts).reduce((a,b)=>a+b,0),chance=mode==='donation'?1:roundRandomChance(s,menu);return pool.map(v=>{const direct=mode==='vote'&&n?5/6*(counts[v.key]||0)/n:0,random=chance*v.weight/sum;return {key:v.key,votes:mode==='vote'?counts[v.key]||0:0,directProbability:direct,randomProbability:random,probability:direct+random,voters:mode==='vote'?Object.entries(s.votes).filter(([,key])=>key===v.key).map(([id])=>s.profiles[id]?.nickname||'Гость'):[]};});}
-export function drawVote(s:State,menu:Menu,random=secureRandom):Draw{const odds=rouletteOdds(s,menu);if(!odds.length)throw Error('Нет доступных напитков');if(random()<roundRandomChance(s,menu))return {key:weightedPick(roulettePool(s,menu),random).key,origin:'random'};const pool=odds.filter(x=>x.directProbability>0).map(x=>({...parseVariant(menu,x.key),weight:x.directProbability}));return {key:weightedPick(pool,random).key,origin:'votes'};}
+function rouletteVariant(menu:Menu,key:string){
+ if(key===randomWaterKey)return {drink:randomWater,drinkId:randomWater.id,serving:'highball' as const,key};
+ return parseVariant(menu,key);
+}
+function waterChance(s:State,mode:'vote'|'donation',pool:ReturnType<typeof roulettePool>){
+ // Reserve this slice of the existing Random branch, never reweight it by ballots or rarity.
+ return mode==='vote'&&(s.menuCatalog||(s as State&{catalog?:Menu}).catalog)&&pool.length?RANDOM_WATER_PROBABILITY:0;
+}
+export function rouletteOdds(s:State,menu:Menu,mode:'vote'|'donation'='vote'):Odds[]{const pool=roulettePool(s,menu),sum=pool.reduce((n,x)=>n+x.weight,0),counts=tally(s,menu),n=Object.values(counts).reduce((a,b)=>a+b,0),chance=mode==='donation'?1:roundRandomChance(s,menu),water=waterChance(s,mode,pool);const odds=pool.map(v=>{const direct=mode==='vote'&&n?5/6*(counts[v.key]||0)/n:0,random=(chance-water)*v.weight/sum;return {key:v.key,votes:mode==='vote'?counts[v.key]||0:0,directProbability:direct,randomProbability:random,probability:direct+random,voters:mode==='vote'?Object.entries(s.votes).filter(([,key])=>key===v.key).map(([id])=>s.profiles[id]?.nickname||'Гость'):[]};});if(water)odds.push({key:randomWaterKey,votes:0,directProbability:0,randomProbability:water,probability:water,voters:[]});return odds;}
+export function drawVote(s:State,menu:Menu,random=secureRandom):Draw{const odds=rouletteOdds(s,menu);if(!odds.length)throw Error('Нет доступных напитков');const roll=random();if(roll<(odds.find(x=>x.key===randomWaterKey)?.randomProbability||0))return {key:randomWaterKey,origin:'random'};if(roll<roundRandomChance(s,menu))return {key:weightedPick(roulettePool(s,menu),random).key,origin:'random'};const pool=odds.filter(x=>x.directProbability>0).map(x=>({...parseVariant(menu,x.key),weight:x.directProbability}));return {key:weightedPick(pool,random).key,origin:'votes'};}
 export function makeRouletteEvent(s:State,menu:Menu,id:string,mode:'vote'|'donation',now:number,draw:Draw,random=secureRandom,donor?:string,amount?:number):RouletteEvent{
  if((s.rouletteEvents||[]).filter(x=>x.mode===mode&&x.endAt>now).length>=50)throw Error('Очередь показов рулетки заполнена');
  const odds=rouletteOdds(s,menu,mode),winner=odds.find(x=>x.key===draw.key);if(!winner)throw Error('Результат недоступен');
@@ -333,8 +350,8 @@ export function makeRouletteEvent(s:State,menu:Menu,id:string,mode:'vote'|'donat
  const keys=popular.map(x=>x.key),roles=keys.map(()=>'popular' as const);let remaining=roulettePool(s,menu).filter(x=>!keys.includes(x.key));while(keys.length<6&&remaining.length){const v=weightedPick(remaining,random);keys.push(v.key);(roles as string[]).push('filler');remaining=remaining.filter(x=>x.key!==v.key);}
  const slots:RouletteEvent['displaySlots']=keys.map((key,i)=>{const v=parseVariant(menu,key);return {key,name:v.drink.name,color:v.drink.color,serving:v.serving,role:roles[i]};});while(slots.length<6)slots.push(null);
  // Give the public 6-second snapshot poll time to announce the same start to viewers and OBS.
- const timings={openMs:850,loadEachMs:420,closeMs:650,spinMs:9000,shotMs:420,revealMs:1000,holdMs:4500},startAt=Math.max(now+7000,...(s.rouletteEvents||[]).filter(x=>x.mode===mode).map(x=>x.endAt)),revealAt=startAt+timings.openMs+timings.loadEachMs*6+timings.closeMs+timings.spinMs+timings.shotMs,v=parseVariant(menu,draw.key);
- return {version:1,id,mode,round:s.round,roundNumber:sessionRoundNumber(s),createdAt:now,startAt,revealAt,endAt:revealAt+timings.revealMs+timings.holdMs,timings,randomChance:mode==='donation'?1:roundRandomChance(s,menu),randomVoters:mode==='vote'?Object.entries(s.votes).filter(([,key])=>key==='random').map(([id])=>s.profiles[id]?.nickname||'Гость'):[],candidates:odds,displaySlots:slots,winner:{key:draw.key,origin:draw.origin,probability:winner.probability,directProbability:winner.directProbability,randomProbability:winner.randomProbability,voters:winner.voters,recipe:structuredClone(v.drink),strength:cocktailStrength(s,menu,v.drinkId),turns:plannedTurns(s,menu,v)},donor,amount};
+ const timings={openMs:850,loadEachMs:420,closeMs:650,spinMs:9000,shotMs:420,revealMs:1000,holdMs:4500},startAt=Math.max(now+7000,...(s.rouletteEvents||[]).filter(x=>x.mode===mode).map(x=>x.endAt)),revealAt=startAt+timings.openMs+timings.loadEachMs*6+timings.closeMs+timings.spinMs+timings.shotMs,v=rouletteVariant(menu,draw.key);
+ return {version:1,id,mode,round:s.round,roundNumber:sessionRoundNumber(s),createdAt:now,startAt,revealAt,endAt:revealAt+timings.revealMs+timings.holdMs,timings,randomChance:mode==='donation'?1:roundRandomChance(s,menu),randomVoters:mode==='vote'?Object.entries(s.votes).filter(([,key])=>key==='random').map(([id])=>s.profiles[id]?.nickname||'Гость'):[],candidates:odds,displaySlots:slots,winner:{key:draw.key,origin:draw.origin,probability:winner.probability,directProbability:winner.directProbability,randomProbability:winner.randomProbability,voters:winner.voters,recipe:structuredClone(v.drink),strength:v.drinkId===randomWater.id?0:cocktailStrength(s,menu,v.drinkId),turns:v.drinkId===randomWater.id?1:plannedTurns(s,menu,v)},donor,amount};
 }
 
 export function viewerProjection(state:State,menu:Menu){return publicState(state,menu,'',false);}

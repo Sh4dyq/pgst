@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 import {createHash} from 'node:crypto';
+import {runInNewContext} from 'node:vm';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const preset=JSON.parse(read('lib/menu.json'));
 const source=['lib/engine-v2.ts','backend/projection.ts','backend/donatex.ts','backend/bar.ts'].map(read).join('\n');
@@ -31,7 +32,7 @@ test('authoritative initial state is empty; importing is a private draft; publis
  assert.equal(D.viewerProjection(draft,menu(draft)).catalogEditor,undefined);
  const p=edit(draft,'publishCatalog'),m=menu(p);
  assert.deepEqual({...D.catalogContents(m),version:preset.version},D.catalogContents(preset));
- assert.equal(m.retired.length,preset.retired.length+preset.drinks.length);
+ assert.deepEqual(m.retired.filter(d=>d.id!=='pgst-water'),[...preset.drinks,...preset.retired]);
  assert.deepEqual(m.legacy,preset.legacy);
  assert.deepEqual(m.previousMenus,preset.previousMenus);
  assert.equal(D.roulettePool(p,m).length,87);
@@ -174,4 +175,65 @@ test('manual donation stays private and can be served without accounting it as p
    assert.ok(!JSON.stringify(guest).includes('Manual QA'));
   }
  }
+});
+
+test('off-menu water has a fixed share of the free Random branch, never the paid or direct pool',()=>{
+ const s=published(),m=menu(s),key='pgst-water@highball';
+ const other=D.availableVariants(s,m)[0].key;
+ assert(!D.availableVariants(s,m).some(v=>v.key===key));
+ assert(!D.roulettePool(s,m).some(v=>v.key===key));
+ assert(!D.rouletteOdds(s,m,'donation').some(v=>v.key===key));
+ assert(!D.publicState(s,m,'owner',true).catalog.drinks.some(d=>d.id==='pgst-water'));
+ assert.throws(()=>D.parseVariant(m,key));
+ assert.throws(()=>act(s,{type:'createIntent',kind:'drink',key}));
+ assert.throws(()=>act(s,{type:'queueManualDonation',drinkId:'pgst-water',serving:'highball'}));
+ for(const votes of [{},{a:other},{a:other,b:'random'},{b:'random'}]){
+  s.votes=votes;
+  const odds=D.rouletteOdds(s,m),seen=odds.find(x=>x.key===key);
+  assert.equal(seen.probability,.0333);
+  assert.equal(seen.directProbability,0);
+  assert.equal(seen.votes,0);
+  assert(Math.abs(odds.reduce((n,x)=>n+x.probability,0)-1)<1e-12);
+  assert(Math.abs(odds.reduce((n,x)=>n+x.randomProbability,0)-D.roundRandomChance(s,m))<1e-12);
+  assert.equal(D.drawVote(s,m,()=>.033299).key,key);
+  assert.notEqual(D.drawVote(s,m,()=>.0333).key,key);
+ }
+ s.votes={a:other};
+ assert.deepEqual(D.drawVote(s,m,()=>.99),{key:other,origin:'votes'});
+ assert.equal(D.rouletteOdds(empty(),menu(empty())).length,0);
+});
+
+test('off-menu water reaches the stand and advances exactly one turn without affecting donations',()=>{
+ const s=published(),m=menu(s);
+ const active=act(s,{type:'closeRound'},{random:()=>0}),ev=active.rouletteEvents[0];
+ assert.equal(ev.winner.key,'pgst-water@highball');
+ assert.equal(ev.winner.recipe.name,'Water');
+ assert.equal(ev.winner.strength,0);
+ assert.equal(ev.winner.turns,1);
+ assert.equal(active.active.turnsTotal,1);
+ const viewer=D.viewerProjection(active,m);
+ assert(!viewer.catalog.drinks.some(d=>d.id==='pgst-water'));
+ assert(viewer.catalog.retired.some(d=>d.id==='pgst-water'));
+ assert(viewer.catalog.retiredIngredients.some(i=>i.id==='pgst-plain-water'));
+ assert.equal(D.cocktailStrength(viewer,viewer.catalog,'pgst-water'),0);
+ const obs={window:{},document:{getElementById:()=>null}};
+ runInNewContext(read('web/tavern/bar-obs.js'),obs);
+ const {buildModel}=obs.window.PandemoniumObsStatus;
+ assert.notEqual(buildModel(viewer,null,ev.revealAt-1).current,'Water');
+ const result=buildModel(viewer,null,ev.revealAt);
+ assert.equal(result.current,'Water');
+ assert.equal(result.vote,'Water');
+ assert.equal(result.total,1);
+ assert.equal(result.currentThumb.type,'highball');
+ assert.equal(D.turnMinimumOk(active,m,active.active),true);
+ assert.equal(active.round,s.round+1);
+ const advance={type:'advanceTurn',orderId:active.active.id,expectedTurn:0};
+ assert.throws(()=>act(active,advance));
+ const next=act(active,advance,{now:new Date(ev.endAt+1).toISOString(),random:()=>.5});
+ assert.equal(next.history.at(-1).drinkId,'pgst-water');
+ assert.equal(next.history.at(-1).quantity,1);
+ assert.notEqual(next.active.drinkId,'pgst-water');
+ assert.equal(next.round,active.round+1);
+ assert.equal(next.donationQueue.length,0);
+ assert.equal(next.donations.length,0);
 });

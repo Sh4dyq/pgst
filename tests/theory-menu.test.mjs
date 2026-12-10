@@ -24,7 +24,7 @@ test('every active position has a review and the card respects serving, mixer, s
   for(const p of syrups.filter(p=>['i20','i25'].includes(p.id))){assert.equal(p.amount,5,d.name);assert.equal(d.preferredServing,'highball',d.name);assert(syrups.some(p=>!['i20','i25'].includes(p.id)),d.name);}
   assert.equal(cocktailStrength(s,m,d.id),d.estimatedAbv,d.name);
   assert(Math.abs(pureAlcohol(s,m,d.id)-d.pureAlcoholMl)<1e-8,d.name);
-  assert.equal(plannedTurns(s,m,{drinkId:d.id}),d.recommendedTurns,d.name);
+  assert.equal(plannedTurns({...s,pacing:{...s.pacing,referenceAlcoholMl:8}},m,{drinkId:d.id}),d.recommendedTurns,d.name);
   assert(turnMinimumOk(s,m,{drinkId:d.id}),d.name);
   if(d.preferredServing==='highball')assert(d.estimatedAbv<15,d.name);
  }
