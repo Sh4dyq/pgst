@@ -35,7 +35,7 @@ function buildModel(state, fallback, now){
  const voteRecipe=voteKey&&(recent?revealed.winner.recipe||recipeForKey(voteKey):recipeForKey(voteKey));
  return {currentThumb:hideActive?null:thumb(pickRecipe(active),active?.serving),voteThumb:thumb(voteRecipe,voteKey?.split('@')[1]),mode,round:(state.paused?'Пауза · ':'')+'Раунд '+(natural(state.roundNumber??state.round)||1),
   current:hideActive?'Итог скоро':active?pickName(active):'Стойка свободна',
-  turns:hideActive?'Результат ещё не показан':total?'Ходы: '+done+' из '+total+(serving[active?.serving]?' · '+serving[active.serving]:''):active?'Напиток начат':'Нет начатого напитка',
+  turns:hideActive?'Результат ещё не показан':total?'Ходы: '+done+' из '+total+(active?.serving==='shot'&&done>0?' · Отдых':serving[active?.serving]?' · '+serving[active.serving]:''):active?'Напиток начат':'Нет начатого напитка',
   done,total,voteTitle,vote,voteNote};
 }
 const fixtureMenu={drinks:[{id:'soft',name:'Velvet Hex',color:'#b65876',preferredServing:'low'},{id:'pink',name:'Femme Soule',color:'#eb6495',preferredServing:'highball'},{id:'violet',name:'Midnight Violet',color:'#774fbc',preferredServing:'low'}]};

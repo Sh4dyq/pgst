@@ -27,8 +27,8 @@ test('all active published drinks meet 2 mL per normal planned turn with the new
   for(const d of menu(s).drinks.filter(d=>!d.archived)) {
    const n=D.plannedTurns(s,menu(s),{drinkId:d.id});
    const pure=D.pureAlcohol(s,menu(s),d.id);
-   assert.ok(n>=1&&pure>=2*n,d.name);
-   if(d.preferredServing==='shot')assert.equal(n,1,d.name);
+   assert.ok(n>=1&&pure>=2*(d.preferredServing==='shot'?1:n),d.name);
+   if(d.preferredServing==='shot')assert.equal(n,D.strengthGroup(D.cocktailStrength(s,menu(s),d.id))==='strong'?2:1,d.name);
   }
  }
  const d=menu(s).drinks.find(d=>d.id==='117');
@@ -38,15 +38,15 @@ test('all active published drinks meet 2 mL per normal planned turn with the new
 });
 test('normal turns are never silently capped; invalid new plans are rejected',()=>{
  let s=live();const one=fixture(s,'capone',5,'low'),two=fixture(s,'captwo',10),none=fixture(s,'capnone',9.99/2);
- assert.deepEqual(options(s,one),{min:1,max:3});
- assert.deepEqual(options(s,two),{min:2,max:3});
- assert.deepEqual(options(s,none),{min:2,max:3});
+ assert.deepEqual(options(s,one),{min:1,max:Number.MAX_SAFE_INTEGER});
+ assert.deepEqual(options(s,two),{min:2,max:Number.MAX_SAFE_INTEGER});
+ assert.deepEqual(options(s,none),{min:2,max:Number.MAX_SAFE_INTEGER});
  s.menuCatalog.published.drinks.push(one,two,none);
  s.pacing.overrides.capone=3;
  assert.equal(D.plannedTurns(s,menu(s),{drinkId:'capone'}),3);
  assert.equal(D.turnMinimumOk(s,menu(s),{drinkId:'capone'}),false);
  const viewer=D.viewerProjection(s,menu(s));
- assert.deepEqual(D.turnLimits(viewer,viewer.catalog,{drinkId:'capone'}),{min:1,max:3});
+ assert.deepEqual(D.turnLimits(viewer,viewer.catalog,{drinkId:'capone'}),{min:1,max:Number.MAX_SAFE_INTEGER});
  assert.equal(D.turnMinimumOk(viewer,viewer.catalog,{drinkId:'capone'}),false);
  assert.equal(D.turnMinimumOk(s,menu(s),{drinkId:'capone'},1),true);
  assert.equal(D.turnMinimumOk(s,menu(s),{drinkId:'captwo'},2),true);
@@ -60,14 +60,14 @@ test('normal turns are never silently capped; invalid new plans are rejected',()
 test('three focused non-energy recipes sharpen their flavor and approach 8 mL per normal turn',()=>{
  const s=live();
  for(const [id,pure,turns,abv,sizes] of [
-  ['109',8,1,20,[5,15,20]],['37',7.8,1,19.5,[10,20,10]],['23',22.45,3,16,[30,55,55]],
+  ['109',8,2,20,[5,15,20]],['37',7.8,2,19.5,[10,20,10]],['23',22.45,3,16,[30,55,55]],
  ]){
   const d=menu(s).drinks.find(d=>d.id===id);assert.equal(d.energy,false);
   assert.deepEqual(d.parts.filter(p=>p.id.startsWith('i')&&p.amount).map(p=>p.amount),sizes);
   assert.ok(Math.abs(D.pureAlcohol(s,menu(s),id)-pure)<1e-8);
   assert.equal(D.plannedTurns(s,menu(s),{drinkId:id}),turns);
   assert.equal(D.cocktailStrength(s,menu(s),id),abv);
-  assert.equal(d.recommendedTurns,turns);
+  assert.equal(d.recommendedTurns,d.preferredServing==='shot'?1:turns);
  }
  assert.equal(menu(s).drinks.find(d=>d.id==='37').parts.find(p=>p.id==='c4').amount,1);
 });
@@ -130,4 +130,28 @@ test('5 mL pacing replaces the old default once without rewriting overrides or l
  assert.equal(migrated.intents[0].turnsTotal,2);
  assert.equal(D.normalizeState({...prior,pacing:{...prior.pacing,referenceAlcoholMl:9}},menu(s)).pacing.referenceAlcoholMl,9);
  assert.equal(D.normalizeState({...migrated,pacing:{...migrated.pacing,referenceAlcoholMl:8}},menu(s)).pacing.referenceAlcoholMl,8);
+});
+
+test('strong vote shot: full portion now, no alcohol in the rest turn, ballot advances only after rest',()=>{
+ let s=live();const id='37';s=act(s,{type:'setNickname',nickname:'Tester'});
+ s=act(s,{type:'vote',drinkId:id,serving:'shot',round:s.round});s=act(s,{type:'closeRound'},{random:()=>0.5});
+ const q=s.active,ev=s.rouletteEvents.at(-1),round=s.round;assert.equal(q.drinkId,id);assert.equal(q.turnsTotal,2);
+ const progress=turn=>({type:'advanceTurn',orderId:q.id,expectedTurn:turn});
+ const afterReveal={now:new Date(ev.revealAt+1).toISOString(),random:()=>0.5};
+ s=act(s,progress(0),afterReveal);assert.equal(s.history.at(-1).quantity,1);assert.equal(s.active.turnsDone,1);assert.equal(s.round,round);assert.equal(s.voting,true);
+ assert.throws(()=>act(s,progress(0),afterReveal),/Прогресс/);
+ const summary=D.sessionSummary(s,menu(s));s=act(s,progress(1),afterReveal);
+ assert.equal(s.history.at(-1).quantity,0);assert.deepEqual(D.sessionSummary(s,menu(s)),summary);assert.equal(s.round,round+1);
+});
+test('manual donation plans above three stay pinned through intake, setting changes, and undo',()=>{
+ let s=live();const id='37';s=act(s,{type:'turnRule',drinkId:id,turns:4});
+ s=act(s,{type:'createIntent',kind:'drink',key:id+'@shot'});const intent=s.intents.at(-1);assert.equal(intent.turnsTotal,4);
+ s=act(s,{type:'turnRule',drinkId:id,turns:null});assert.equal(D.plannedTurns(s,menu(s),{drinkId:id}),2);
+ const paid=D.prepareDonation(s,menu(s),{id:crypto.randomUUID(),currency:'RUB',amountInRub:intent.price,message:'[PGST:'+intent.id+']',isTest:false,timestamp:now},now);
+ assert.equal(paid.receipt.status,'processed');s=paid.state;
+ const q=s.donationQueue[0];assert.equal(q.turnsTotal,4);s=act(s,{type:'startOrder',orderId:q.id});assert.equal(s.donationActive.turnsTotal,4);
+ for(let turn=0;turn<4;turn++)s=act(s,{type:'advanceTurn',orderId:q.id,expectedTurn:turn});
+ assert.equal(s.donationActive,null);assert.deepEqual(s.history.map(e=>e.quantity),[1,0,0,0]);
+ assert.equal(D.sessionSummary(s,menu(s)).portions,1);s=act(s,{type:'undo',entryId:s.history.at(-1).id});
+ assert.equal(s.donationActive.turnsDone,3);assert.equal(D.sessionSummary(s,menu(s)).portions,1);
 });

@@ -26,10 +26,10 @@ test('double click, retries, turn undo and interruption preserve counts',()=>{
  const entryId=s.history.at(-1).id;s=apply(s,{type:'undo',entryId});assert.equal(s.active.turnsDone,0);assert.equal(E.sessionSummary(s,menu).portions,0);
  s=apply(s,a);s=apply(s,{type:'cancelActive',orderId:id});assert.equal(s.active,null);assert.equal(E.sessionSummary(s,menu).portions,1/3);
 });
-test('turn configuration changes waiting orders; active plans and shots stay fixed',()=>{
+test('turn configuration changes waiting orders and shots without rewriting active plans',()=>{
  let s=order(E.initialState(menu),'61');s=apply(s,{type:'turnRule',drinkId:'61',turns:3});assert.equal(E.plannedTurns(s,menu,s.queue[0]),3);
  const id=s.queue[0].id;s=apply(s,{type:'startOrder',orderId:id});s=apply(s,{type:'turnRule',drinkId:'61',turns:2});assert.equal(s.active.turnsTotal,3);
- assert.throws(()=>apply(s,{type:'turnRule',drinkId:'37',turns:2}),/один ход/);assert.throws(()=>apply(s,{type:'pacing',referenceAlcoholMl:0}));assert.throws(()=>apply(s,{type:'advanceTurn',orderId:id,expectedTurn:0},{admin:false}));
+ s=apply(s,{type:'turnRule',drinkId:'37',turns:2});assert.equal(E.plannedTurns(s,menu,{drinkId:'37'}),2);assert.throws(()=>apply(s,{type:'pacing',referenceAlcoholMl:0}));assert.throws(()=>apply(s,{type:'advanceTurn',orderId:id,expectedTurn:0},{admin:false}));
 });
 test('legacy recipes and removed IDs survive migration without entering new choices',()=>{
  let s=E.initialState(menu);delete s.menuVersion;delete s.pacing;s.history=[{id:'old',drinkId:'5',quantity:1,source:'manual',created:'old',serving:'low'}];s.queue=[{id:'paid',drinkId:'1',source:'donation',created:'old',serving:'goblet'}];s.votes={a:'5@low',b:'1@goblet',c:'1@highball'};
@@ -127,17 +127,17 @@ test('the old eight-milliliter pacing remains available as a manual setting',()=
  }
 });
 
-test('manual and legacy overrides cannot bypass one-shot or three-turn limits',()=>{
+test('manual pacing has no three-turn cap; automatic pacing and serving minimums stay unchanged',()=>{
  let s=E.initialState(menu);
- assert.throws(()=>apply(s,{type:'turnRule',drinkId:'1',turns:1}),/2–3/);
- assert.throws(()=>apply(s,{type:'turnRule',drinkId:'1',turns:4}),/2–3/);
- assert.throws(()=>apply(s,{type:'turnRule',drinkId:'25',turns:1}),/2–3/);
- assert.throws(()=>apply(s,{type:'turnRule',drinkId:'37',turns:2}),/один ход/);
+ assert.throws(()=>apply(s,{type:'turnRule',drinkId:'1',turns:1}),/от 2/);
+ s=apply(s,{type:'turnRule',drinkId:'1',turns:4});assert.equal(E.plannedTurns(s,menu,{drinkId:'1'}),4);
+ assert.throws(()=>apply(s,{type:'turnRule',drinkId:'25',turns:1}),/от 2/);
+ assert.throws(()=>apply(s,{type:'turnRule',drinkId:'37',turns:1.5}),/целое/);
  s=apply(s,{type:'turnRule',drinkId:'63',turns:1});assert.equal(E.plannedTurns(s,menu,{drinkId:'63'}),1);
  s=apply(s,{type:'turnRule',drinkId:'102',turns:3});assert.equal(E.plannedTurns(s,menu,{drinkId:'102'}),3);
  s.pacing.overrides['1']=1;assert.equal(E.plannedTurns(s,menu,{drinkId:'1'}),2);
- s.pacing.overrides['1']=12;assert.equal(E.plannedTurns(s,menu,{drinkId:'1'}),3);
- s.pacing.overrides['37']=12;assert.equal(E.plannedTurns(s,menu,{drinkId:'37'}),1);
+ s.pacing.overrides['1']=12;assert.equal(E.plannedTurns(s,menu,{drinkId:'1'}),12);
+ s.pacing.overrides['37']=12;assert.equal(E.plannedTurns(s,menu,{drinkId:'37'}),12);
  s.pacing.overrides={};s.pacing.referenceAlcoholMl=1;assert.equal(E.plannedTurns(s,menu,{drinkId:'1'}),3);
  s.pacing.referenceAlcoholMl=30;assert.equal(E.plannedTurns(s,menu,{drinkId:'1'}),2);
  s.alcoholStrengths.i10=null;assert.equal(E.plannedTurns(s,menu,{drinkId:'63'}),2);

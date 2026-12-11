@@ -84,7 +84,7 @@
   }
   function stage(){
     const current=visibleCocktail(), gauges=boardGauges(current);
-    const d=drink(current?.drinkId), ready=Boolean(d&&current), answer=ready?`${serve(current)} · Ходы: ${current.turnsDone||0} из ${current.turnsTotal||1} · ${strength(d.id,current.recipeSnapshot||d)}`:'Теперь можно выбрать напиток';
+    const d=drink(current?.drinkId), ready=Boolean(d&&current), answer=ready?`${serve(current)}${typeFor(current)==='shot'&&current.turnsDone>0?' · Отдых':''} · Ходы: ${current.turnsDone||0} из ${current.turnsTotal||1} · ${strength(d.id,current.recipeSnapshot||d)}`:'Теперь можно выбрать напиток';
     return `<section class="pgst-stage" aria-label="Стойка PANDEMONIUM" data-bar-state="${status()[1]}">
       <img class="pgst-room-art" src="./tavern/famm-home-v19.png" alt="" width="2172" height="724" fetchpriority="high"><div class="pgst-stage-center">
         <div class="pgst-current" data-drink-ready="${ready?1:0}">
@@ -324,7 +324,7 @@
       <p>${esc(serve(o))} · ${esc(strength(o.drinkId,o.recipeSnapshot||drink(o.drinkId)))} · ходов ${done} / ${total}</p>${strengthSlot(o.drinkId,o.recipeSnapshot)}
       <progress value="${done}" max="${total}" aria-label="Выпито ходов"></progress>
       <div class="toolbar">${vb('Рецепт','orderRecipe',o.id,'small ghost')}
-      ${host?vb(done+1===total?'Завершить · 1 ход':'Отметить 1 ход','turn',o.id,'primary',busy||s.paused)+vb('Прервать','stop',o.id,'ghost',busy):''}</div>
+      ${host?vb(turnActionLabel(o,typeFor(o)),'turn',o.id,'primary',busy||s.paused)+vb('Прервать','stop',o.id,'ghost',busy):''}</div>
     </section>`;
   }
   function queueScreen(){
@@ -375,7 +375,7 @@
     if(!host||!s?.admin)return '';
     const now=visibleCocktail('side'),drawing=s.active&&!now,paid=(s.donationQueue||[]).length+(s.donationActive?1:0), receipts=(s.donatexReceipts||[]).filter(x=>x.status==='review').length;
     const cell=(tag,title,note)=>`<div class="pg-pulse-cell"><span class="eyebrow">${tag}</span><b>${esc(title)}</b><small>${esc(note)}</small></div>`;
-    const turn=now?(view==='queue'?'':vb(now.turnsDone+1===now.turnsTotal?'Завершить · 1 ход':'Отметить 1 ход','turn',now.id,'primary',busy||s.paused)):
+    const turn=now?(view==='queue'?'':vb(turnActionLabel(now,typeFor(now)),'turn',now.id,'primary',busy||s.paused)):
       '';
     return `<section class="pg-pulse" aria-label="Управление сменой">
       ${cell('Сейчас в бокале',drinkName(now)||(drawing?'Идёт розыгрыш':'')||'Стойка свободна',now?`${serve(now)}${now.roulette?' · Random':''} · Ходы: ${now.turnsDone||0} из ${now.turnsTotal||1}`:'Нет начатого напитка')}

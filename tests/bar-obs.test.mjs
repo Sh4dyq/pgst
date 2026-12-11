@@ -46,3 +46,10 @@ test('archived art falls back safely; unknown and tied candidates show no vote t
  s.active={recipeSnapshot:{name:'Old',color:'url(unsafe)',preferredServing:'goblet'},serving:'../bad'};
  const m=buildModel(s,null,10);assert.equal(m.voteThumb,null);assert.equal(m.currentThumb.type,'goblet');assert.equal(m.currentThumb.color,'#b983a2');
 });
+
+test('OBS shows rest after the shot, without hiding the running vote',()=>{
+ const s=fixture('vote',10000);s.active.serving='shot';s.active.turnsTotal=2;s.active.turnsDone=0;
+ assert.doesNotMatch(buildModel(s,null,10000).turns,/Отдых/);
+ s.active.turnsDone=1;const m=buildModel(s,null,10000);
+ assert.match(m.turns,/1 из 2 · Отдых/);assert.equal(m.mode,'vote');
+});
